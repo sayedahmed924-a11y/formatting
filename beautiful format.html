@@ -7,8 +7,8 @@
     <title>المحرك الخوارزمي الشامل والذكي لتنسيق المستندات</title>
 
     <!-- مكتبات استيراد وتوليد ملفات Word الرسمية (.docx) محلياً -->
-    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js"></script>
+    <script src="./vendor/mammoth.browser.min.js"></script>
+    <script src="./vendor/docx.umd.min.js"></script>
 
     <style>
         :root {
@@ -422,6 +422,7 @@
 
     </div>
 
+    <script src="./engines/offline-intelligence.js"></script>
     <script>
         function logA(name) {
             const el = document.getElementById('algoLog');
@@ -1077,6 +1078,7 @@
 
             DocumentIR = [];
             document.getElementById('algoLog').innerText = "> جاري بدء المعالجة المعرفية والاستيعاب اللغوي الشامل V9.0...";
+            if (window.OfflineIntelligence) { const insight = OfflineIntelligence.analyze(raw); logA(`Offline Arabic analysis: ${insight.paragraphs} paragraphs, ${insight.headings} headings, ${insight.lists} list items; source text preserved`); }
 
             // 1. المعالجة الأولية
             logA("Sanitizer, Orthography, Tanween, Revisions, Anaphora & Numerals");
