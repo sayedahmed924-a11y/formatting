@@ -1,0 +1,2307 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المحرك الخوارزمي الشامل والذكي لتنسيق المستندات</title>
+
+    <!-- مكتبات استيراد وتوليد ملفات Word الرسمية (.docx) محلياً -->
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js"></script>
+
+    <style>
+        :root {
+            --bg: #090d16;
+            --panel: #111827;
+            --border: #1f293d;
+            --accent: #2563eb;
+            --accent-glow: #60a5fa;
+            --success: #059669;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #0f172a;
+            --secondary: #1d4ed8;
+            --paper: #ffffff;
+            --font-ar: 'Traditional Arabic', 'Amiri', 'Segoe UI', Tahoma, sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Arial, sans-serif; }
+        body { background: var(--bg); color: var(--text-main); padding: 18px; display: flex; flex-direction: column; align-items: center; }
+        .container { width: 100%; max-width: 1040px; }
+
+        .header { text-align: center; margin-bottom: 16px; }
+        .header h1 { font-size: 23px; font-weight: 900; color: var(--accent-glow); margin-bottom: 4px; }
+        .header p { font-size: 12.5px; color: var(--text-muted); }
+
+        .card {
+            background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+            padding: 16px; margin-bottom: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+
+        .file-upload-zone {
+            background: #0f172a; border: 2px dashed #334155; border-radius: 8px;
+            padding: 14px; text-align: center; cursor: pointer; transition: 0.2s; margin-bottom: 12px;
+        }
+        .file-upload-zone:hover { border-color: var(--accent-glow); background: #1e293b; }
+        .file-upload-zone input { display: none; }
+        .file-upload-label { font-size: 13px; font-weight: 700; color: #cbd5e1; cursor: pointer; }
+
+        textarea {
+            width: 100%; height: 180px; padding: 14px; background: #070d19; border: 1px solid #1e293b;
+            border-radius: 8px; color: #f8fafc; font-size: 13.5px; resize: vertical; outline: none; margin-bottom: 12px;
+            line-height: 1.8; direction: rtl; text-align: right;
+        }
+
+        .btn-group { display: flex; gap: 10px; }
+        .btn {
+            background: linear-gradient(135deg, var(--accent), #1d4ed8);
+            color: white; border: none; padding: 12px 20px; border-radius: 8px;
+            font-size: 14px; font-weight: 800; cursor: pointer; flex: 1;
+            transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px;
+        }
+        .btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        .btn-success { background: linear-gradient(135deg, #059669, #047857); }
+        .btn-secondary { background: #334155; }
+
+        .algo-monitor {
+            background: #040711; border: 1px solid #1e293b; border-radius: 8px; padding: 12px;
+            font-family: 'Courier New', monospace; font-size: 11.5px; color: #38bdf8;
+            max-height: 140px; overflow-y: auto; direction: ltr; text-align: left; white-space: pre-wrap; margin-bottom: 14px;
+        }
+
+        /* ورقة المعاينة المنسقة */
+        .doc-sheet {
+            display: none; width: 100%; background: var(--paper); color: #1e293b;
+            padding: 55px 50px; border-radius: 12px; box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+            border-top: 8px solid var(--secondary); font-family: var(--font-ar); margin-top: 15px;
+            position: relative; overflow: hidden;
+        }
+
+        .security-banner {
+            background: #fee2e2; border: 1px solid #f87171; color: #991b1b;
+            text-align: center; font-weight: 900; font-size: 13px; padding: 5px;
+            border-radius: 4px; margin-bottom: 18px; letter-spacing: 1px;
+        }
+
+        .official-letterhead {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 2px solid #0f172a; padding-bottom: 14px; margin-bottom: 20px;
+        }
+        .letterhead-org { font-size: 14px; font-weight: 900; color: #0f172a; line-height: 1.5; }
+        .letterhead-meta { font-size: 12px; color: #475569; text-align: left; line-height: 1.6; }
+
+        /* بطاقة ملف الهوية الشاملة للوثيقة (Dossier Header) */
+        .dossier-card {
+            background: #f8fafc; border: 1px solid #cbd5e1; border-top: 4px solid var(--secondary);
+            border-radius: 8px; padding: 16px; margin: 18px 0 25px; font-size: 13px;
+        }
+        .dossier-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 10px; }
+        .dossier-item { background: white; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; }
+        .dossier-item b { color: #0f172a; display: block; font-size: 11.5px; margin-bottom: 2px; }
+
+        .doc-hero { border-bottom: 3px double #cbd5e1; padding-bottom: 18px; margin-bottom: 22px; text-align: center; }
+        .doc-hero h1 { color: var(--primary); font-size: 25px; font-weight: 900; margin-bottom: 8px; }
+        .doc-meta { display: flex; justify-content: center; gap: 10px; font-size: 12px; color: #64748b; font-weight: bold; flex-wrap: wrap; }
+        .meta-pill { background: #f1f5f9; padding: 3px 10px; border-radius: 20px; border: 1px solid #cbd5e1; }
+        .tone-pill { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 900; }
+
+        /* سلم الأولوية التفسيرية */
+        .precedence-box {
+            background: #f0fdf4; border: 1px solid #bbf7d0; border-right: 6px solid #16a34a;
+            border-radius: 8px; padding: 14px 18px; margin: 16px 0; font-size: 13.5px;
+        }
+        .precedence-box ol { margin: 8px 20px 0; font-weight: 700; color: #14532d; }
+
+        /* سجل الإقرارات والضمانات ونطاق التعويض */
+        .reps-box {
+            background: #eff6ff; border: 1px solid #bfdbfe; border-right: 6px solid #2563eb;
+            border-radius: 8px; padding: 14px 18px; margin: 16px 0; font-size: 13.5px; color: #1e3a8a;
+        }
+
+        /* خارطة إجراءات الفسخ والإنهاء */
+        .termination-box {
+            background: #fff1f2; border: 1px solid #fecdd3; border-right: 6px solid #e11d48;
+            border-radius: 8px; padding: 14px 18px; margin: 16px 0; font-size: 13.5px; color: #881337;
+        }
+
+        /* معايير جودة الخدمة SLA */
+        .sla-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 16px 0; }
+        .sla-card { background: #f8fafc; border: 1px solid #cbd5e1; border-top: 3px solid #0284c7; padding: 10px; border-radius: 6px; text-align: center; }
+        .sla-card b { display: block; font-size: 12px; color: #475569; }
+        .sla-card span { font-size: 15px; font-weight: 900; color: #0284c7; }
+
+        /* قيد التنازل والتعاقد من الباطن */
+        .assignment-box {
+            background: #fdf4ff; border: 1px solid #f5d0fe; border-right: 6px solid #c026d3;
+            border-radius: 6px; padding: 12px 16px; margin: 16px 0; font-size: 13.5px; color: #701a75;
+        }
+
+        .bilateral-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0; }
+        .bilateral-col { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px; }
+        .bilateral-col h5 { font-size: 14px; font-weight: 900; color: #0f172a; margin-bottom: 8px; border-bottom: 2px solid #3b82f6; padding-bottom: 4px; }
+
+        .dispute-roadmap {
+            background: #f0fdfa; border: 1px solid #99f6e4; border-right: 6px solid #0d9488;
+            border-radius: 8px; padding: 14px 18px; margin: 16px 0;
+        }
+        .dispute-steps { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+        .dispute-step-badge { background: #ccfbf1; color: #115e59; padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 12px; border: 1px solid #5eead4; }
+
+        .force-majeure-box {
+            background: #fffbeb; border: 1px solid #fde68a; border-right: 6px solid #d97706;
+            border-radius: 6px; padding: 12px 16px; margin: 16px 0; font-size: 14px; color: #78350f;
+        }
+        .nda-box {
+            background: #fdf2f8; border: 1px solid #fbcfe8; border-right: 6px solid #db2777;
+            border-radius: 6px; padding: 12px 16px; margin: 16px 0; font-size: 14px; color: #831843;
+        }
+
+        .payment-schedule-box {
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 18px; margin: 16px 0;
+        }
+        .payment-milestone-item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #cbd5e1; font-size: 13.5px; }
+
+        .notices-card {
+            background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 18px; margin: 16px 0; font-size: 13.5px;
+        }
+
+        .risk-meter-box {
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+            padding: 12px 16px; margin: 18px 0; display: flex; align-items: center; justify-content: space-between;
+        }
+        .risk-meter-bar { width: 140px; height: 10px; background: #e2e8f0; border-radius: 5px; overflow: hidden; margin-top: 4px; }
+        .risk-meter-fill { height: 100%; }
+
+        .swot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }
+        .swot-card { border-radius: 8px; padding: 14px; font-size: 13.5px; }
+        .swot-s { background: #f0fdf4; border: 1px solid #bbf7d0; border-top: 4px solid #16a34a; }
+        .swot-w { background: #fef2f2; border: 1px solid #fecaca; border-top: 4px solid #dc2626; }
+        .swot-o { background: #eff6ff; border: 1px solid #bfdbfe; border-top: 4px solid #2563eb; }
+        .swot-t { background: #fffbeb; border: 1px solid #fde68a; border-top: 4px solid #d97706; }
+        .swot-card h5 { font-size: 14px; font-weight: 900; margin-bottom: 6px; }
+
+        .compliance-box {
+            background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+            padding: 14px 18px; margin: 16px 0;
+        }
+        .compliance-item { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 14px; }
+        .compliance-item input { accent-color: #059669; width: 16px; height: 16px; }
+
+        .citation-badge {
+            background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1;
+            padding: 2px 7px; border-radius: 4px; font-weight: bold; font-size: 12px;
+        }
+        .anaphora-tag {
+            color: #2563eb; text-decoration: underline dotted #2563eb; cursor: help; font-weight: 600;
+        }
+
+        .entity-dashboard {
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+            padding: 12px 16px; margin: 18px 0; font-size: 12.5px;
+        }
+        .entity-dashboard h5 { font-size: 13.5px; color: #0f172a; margin-bottom: 6px; }
+        .entity-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .entity-chip { padding: 2px 8px; border-radius: 4px; font-size: 11.5px; font-weight: bold; }
+        .chip-org { background: #e0e7ff; color: #3730a3; }
+        .chip-person { background: #fce7f3; color: #9d174d; }
+        .chip-law { background: #fef3c7; color: #92400e; }
+        .chip-loc { background: #dcfce7; color: #166534; }
+
+        .validity-card {
+            background: #f0fdf4; border: 1px solid #86efac; border-right: 5px solid #16a34a;
+            padding: 12px 16px; border-radius: 6px; margin: 16px 0; font-size: 13.5px; color: #14532d;
+        }
+        .validity-card b { color: #166534; }
+
+        .deontic-box {
+            background: #fff7ed; border: 1px solid #fed7aa; border-right: 6px solid #ea580c;
+            border-radius: 6px; padding: 12px 16px; margin: 16px 0; font-size: 14px;
+        }
+        .deontic-condition { font-weight: 800; color: #c2410c; margin-bottom: 4px; }
+        .deontic-consequence { color: #7c2d12; padding-right: 14px; }
+
+        .causal-chain {
+            background: #fdf4ff; border: 1px solid #f5d0fe; border-right: 6px solid #c026d3;
+            border-radius: 6px; padding: 12px 16px; margin: 16px 0; font-size: 14px;
+        }
+        .causal-premise { color: #701a75; font-weight: 700; margin-bottom: 4px; }
+        .causal-conclusion { color: #86198f; font-weight: 900; padding-right: 14px; border-right: 2px dashed #d946ef; }
+
+        .verdict-box {
+            background: #fffdf5; border: 2px solid #d97706; border-radius: 8px;
+            padding: 18px 22px; margin: 22px 0; box-shadow: 0 4px 10px rgba(217, 119, 6, 0.1);
+        }
+        .verdict-head { color: #92400e; font-size: 16.5px; font-weight: 900; text-align: center; margin-bottom: 10px; border-bottom: 1px dashed #fcd34d; padding-bottom: 6px; }
+        .verdict-body { font-size: 15px; font-weight: 700; color: #78350f; line-height: 2; text-align: justify; }
+
+        .action-card {
+            background: #f8fafc; border: 1px solid #cbd5e1; border-right: 5px solid #0284c7;
+            padding: 12px 16px; border-radius: 6px; margin: 12px 0; font-size: 13.5px;
+        }
+        .action-card b { color: #0369a1; }
+
+        .meeting-box {
+            background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 18px; margin: 16px 0;
+        }
+        .meeting-vote-badge { background: #059669; color: white; padding: 2px 8px; border-radius: 4px; font-size: 11.5px; font-weight: bold; }
+
+        .summary-box {
+            background: linear-gradient(135deg, #f0fdf4 0%, #e6fcf5 100%);
+            border: 1px solid #bbf7d0; border-right: 6px solid #10b981;
+            border-radius: 8px; padding: 14px 18px; margin: 18px 0 24px;
+        }
+        .summary-box h4 { color: #065f46; font-size: 15px; margin-bottom: 6px; font-weight: 900; }
+        .summary-box ul { margin: 6px 18px 0; font-size: 14px; color: #166534; }
+
+        .kpi-container { display: flex; gap: 12px; margin: 18px 0 25px; flex-wrap: wrap; justify-content: center; }
+        .kpi-card {
+            background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 18px;
+            text-align: center; flex: 1; min-width: 140px; box-shadow: 0 2px 4px rgba(0,0,0,0.03);
+        }
+        .kpi-card .val { font-size: 17px; font-weight: 900; color: #1d4ed8; direction: ltr; }
+        .kpi-card .lbl { font-size: 11.5px; color: #475569; font-weight: bold; margin-top: 2px; }
+
+        .formula-box {
+            background: #0f172a; color: #38bdf8; border-radius: 8px; padding: 12px 18px;
+            margin: 16px 0; font-family: 'Courier New', monospace; font-size: 14.5px;
+            display: flex; align-items: center; justify-content: space-between; direction: ltr;
+        }
+        .formula-title { font-family: var(--font-ar); font-size: 12.5px; color: #94a3b8; direction: rtl; }
+
+        .qa-card {
+            background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+            padding: 14px 18px; margin: 14px 0;
+        }
+        .qa-q { font-weight: 900; color: #1d4ed8; margin-bottom: 6px; display: flex; gap: 8px; }
+        .qa-a { color: #1e293b; padding-right: 20px; border-right: 2px solid #94a3b8; }
+
+        .priority-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-weight: 900; font-size: 11px; margin-left: 6px; }
+        .priority-critical { background: #fee2e2; color: #b91c1c; border: 1px solid #f87171; }
+        .priority-high { background: #ffedd5; color: #c2410c; border: 1px solid #fb923c; }
+        .priority-med { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+        .priority-low { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+
+        .tafqeet-box {
+            background: #f0fdfa; border: 1px solid #99f6e4; border-right: 5px solid #0d9488;
+            padding: 8px 14px; border-radius: 6px; font-size: 13.5px; color: #115e59; margin: 12px 0;
+        }
+
+        .doc-toc { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 18px; margin-bottom: 25px; }
+        .doc-toc h4 { color: #0f172a; font-size: 14.5px; margin-bottom: 8px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
+        .doc-toc ul { list-style: none; padding-right: 0; }
+        .doc-toc li { font-size: 13px; margin-bottom: 5px; }
+        .doc-toc a { text-decoration: none; color: #1d4ed8; font-weight: 700; }
+
+        .doc-content { line-height: 2.15; font-size: 15.5px; text-align: justify; color: #1e293b; }
+        .doc-content h2 {
+            color: var(--secondary); font-size: 18px; font-weight: 900;
+            margin: 32px 0 14px; padding: 6px 14px; background: #eff6ff;
+            border-right: 5px solid var(--secondary); border-radius: 4px;
+        }
+        .doc-content h3 { color: #0f172a; font-size: 16px; font-weight: 800; margin: 22px 0 10px; }
+        .doc-content p { margin-bottom: 14px; }
+
+        .clause-box {
+            background: #fdfefe; border: 1px solid #cbd5e1; border-right: 5px solid #0284c7;
+            border-radius: 6px; padding: 14px 18px; margin: 18px 0; box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+        }
+        .clause-box .clause-head { font-weight: 900; color: #0369a1; font-size: 15.5px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+        .clause-badge { background: #e0f2fe; color: #0369a1; padding: 1px 8px; border-radius: 4px; font-size: 12px; }
+
+        .callout-box { border-radius: 6px; padding: 12px 16px; margin: 16px 0; font-size: 14px; line-height: 1.8; }
+        .callout-alert { background: #fff1f2; border: 1px solid #fecdd3; border-right: 6px solid #e11d48; color: #881337; }
+        .callout-exec { background: #ecfdf5; border: 1px solid #a7f3d0; border-right: 6px solid #059669; color: #064e3b; }
+        .callout-contradict { background: #fffbeb; border: 1px solid #fde68a; border-right: 6px solid #d97706; color: #78350f; }
+        .callout-frame { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 14px; margin: 15px 0; }
+
+        .definition-card {
+            background: #faf5ff; border: 1px solid #e9d5ff; border-right: 5px solid #9333ea;
+            padding: 10px 16px; border-radius: 6px; margin: 14px 0; font-size: 14px;
+        }
+        .definition-card b { color: #6b21a8; }
+
+        .milestone-node {
+            display: flex; align-items: flex-start; gap: 12px; margin: 14px 0; padding: 10px 14px;
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+        }
+        .milestone-tag {
+            background: #3b82f6; color: white; padding: 3px 10px; border-radius: 6px;
+            font-size: 12px; font-weight: 800; white-space: nowrap;
+        }
+
+        .signature-matrix {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px; margin-top: 40px; padding-top: 25px; border-top: 2px dashed #94a3b8;
+        }
+        .sig-block {
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px;
+            text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .sig-title { font-weight: bold; font-size: 13.5px; color: #1e293b; margin-bottom: 25px; }
+        .sig-line { border-bottom: 1px dotted #64748b; height: 35px; margin: 0 15px 10px; }
+        .sig-meta { font-size: 11.5px; color: #64748b; }
+
+        .keyphrase-underlined { text-decoration: underline; text-decoration-color: #2563eb; text-underline-offset: 4px; font-weight: bold; }
+        .quote-arabic { color: #0369a1; font-weight: 600; }
+        .footnote-ref { color: #2563eb; font-weight: bold; font-size: 11px; vertical-align: super; text-decoration: none; margin: 0 2px; }
+        .bidi-tag { direction: ltr; unicode-bidi: isolate; font-family: monospace; background: #f1f5f9; padding: 1px 6px; border-radius: 4px; border: 1px solid #cbd5e1; font-size: 12.5px; }
+        .date-badge { background: #fef3c7; color: #92400e; padding: 1px 7px; border-radius: 4px; font-weight: bold; font-size: 12px; white-space: nowrap; }
+        .honorific-badge { color: #475569; font-size: 12px; background: #f1f5f9; padding: 0 4px; border-radius: 3px; border: 1px solid #e2e8f0; }
+
+        .table-wrap { width: 100%; overflow-x: auto; margin: 22px 0; border: 1px solid #cbd5e1; border-radius: 6px; }
+        table.doc-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+        table.doc-table th { background: var(--primary); color: white; padding: 10px 14px; border: 1px solid #1e293b; }
+        table.doc-table td { padding: 9px 14px; border: 1px solid #cbd5e1; }
+        table.doc-table tr:nth-child(even) { background: #f8fafc; }
+        .numeric-cell { text-align: left; font-family: 'Courier New', monospace; font-weight: 700; direction: ltr; }
+
+        .doc-list { margin: 10px 0 16px; padding-right: 25px; }
+        .doc-list.ordered { list-style-type: decimal; }
+        .doc-list.unordered { list-style-type: square; }
+        .doc-list li { margin-bottom: 6px; }
+
+        .annex-section {
+            margin-top: 35px; padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0;
+            border-radius: 8px; font-size: 13.5px;
+        }
+        .annex-section h5 { font-size: 14.5px; color: #0f172a; margin-bottom: 8px; }
+
+        .doc-footnotes-section {
+            margin-top: 35px; padding-top: 15px; border-top: 2px dashed #cbd5e1; font-size: 12.5px; color: #64748b;
+        }
+        .doc-footnotes-section h5 { font-size: 13.5px; color: #1e293b; margin-bottom: 8px; }
+
+        .doc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 30px; }
+
+        @media (max-width: 650px) {
+            .bilateral-grid, .swot-grid { grid-template-columns: 1fr; }
+            .official-letterhead { flex-direction: column; text-align: center; gap: 10px; }
+            .letterhead-meta { text-align: center; }
+        }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .header, .card, .doc-actions, .algo-monitor { display: none !important; }
+            .doc-sheet { box-shadow: none; border: none; padding: 0; margin: 0; width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <div class="header">
+            <h1>المحرّك الخوارزمي الشامل والمستقل للوثائق (V9.0 Cognitive Mastermind)</h1>
+            <p>125+ خوارزمية قطعية وميكرو-طباعية واستيعابية دلالية (Pure Deterministic / 100% Client-Side)</p>
+        </div>
+
+        <div class="algo-monitor" id="algoLog">> محرك الفهم السياقي والتحليل الإدراكي الحتمي جاهز... بانتظار النص.</div>
+
+        <div class="card">
+            <div class="file-upload-zone" onclick="document.getElementById('wordUpload').click()">
+                <label class="file-upload-label">📂 اضغط هنا لرفع ملف Word (.docx) للمعالجة السياقية الفورية</label>
+                <input type="file" id="wordUpload" accept=".docx" onchange="handleWordUpload(event)">
+            </div>
+
+            <textarea id="rawInput" placeholder="أو الصق النص هنا ليتم تحليله واستيعابه دلالياً واستخراج هويته، مصفوفات حقوقه، سلم أولوياته التفسيرية، ضماناته، خطط إنهائه، ومعايير SLA فوراً بدون أي ذكاء اصطناعي خارجي..."></textarea>
+            
+            <div class="btn-group">
+                <button class="btn" onclick="executeSuperCognitivePipeline()">⚡ تشغيل المحرك وتنسيق المستند فورياً</button>
+            </div>
+        </div>
+
+        <!-- ورقة المستند المنسقة -->
+        <div class="doc-sheet" id="docSheet">
+            <div id="outputContent"></div>
+            <div class="doc-actions">
+                <button class="btn btn-secondary" onclick="window.print()">🖨️ طباعة أو حفظ كـ PDF</button>
+                <button class="btn btn-success" onclick="exportToWordDocx()">💾 تصدير كملف Word رسمي (.docx)</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        function logA(name) {
+            const el = document.getElementById('algoLog');
+            el.innerText += `\n[RUN] ${name}`;
+            el.scrollTop = el.scrollHeight;
+        }
+
+        // =========================================================================
+        // خوارزمية التفقيط المالي التلقائي الحتمية (Arabic Tafqeet Algorithm)
+        // =========================================================================
+        const TafqeetEngine = {
+            ones: ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة",
+                   "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر", "ستة عشر", "سبعة عشر", "ثمانية عشر", "تسعة عشر"],
+            tens: ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"],
+            hundreds: ["", "مائة", "مئتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة", "سبعمائة", "ثمانمائة", "تسعمائة"],
+
+            convert(num) {
+                if (num === 0) return "صفر";
+                let str = "";
+                let n = parseInt(num, 10);
+                if (isNaN(n)) return "";
+
+                if (n >= 1000000) {
+                    let millions = Math.floor(n / 1000000);
+                    str += this.convertGroup(millions) + " مليون ";
+                    n %= 1000000;
+                    if (n > 0) str += "و";
+                }
+                if (n >= 1000) {
+                    let thousands = Math.floor(n / 1000);
+                    if (thousands === 1) str += "ألف ";
+                    else if (thousands === 2) str += "ألفان ";
+                    else if (thousands >= 3 && thousands <= 10) str += this.convertGroup(thousands) + " آلاف ";
+                    else str += this.convertGroup(thousands) + " ألفاً ";
+                    n %= 1000;
+                    if (n > 0) str += "و";
+                }
+                if (n > 0) {
+                    str += this.convertGroup(n);
+                }
+                return `فقط ${str.trim()} لا غير`;
+            },
+
+            convertGroup(n) {
+                let s = "";
+                let h = Math.floor(n / 100);
+                let rem = n % 100;
+                if (h > 0) s += this.hundreds[h] + " ";
+                if (rem > 0) {
+                    if (h > 0) s += "و";
+                    if (rem < 20) {
+                        s += this.ones[rem];
+                    } else {
+                        let o = rem % 10;
+                        let t = Math.floor(rem / 10);
+                        if (o > 0) s += this.ones[o] + " و" + this.tens[t];
+                        else s += this.tens[t];
+                    }
+                }
+                return s.trim();
+            }
+        };
+
+        // =========================================================================
+        // نواة الفهم السياقي والدلالي واللساني الموسعة (Cognitive Understanding Core V9.0)
+        // =========================================================================
+        const CognitiveEngine = {
+            DomainConcepts: {
+                legal: ["مادة", "قانون", "طرف", "التزام", "عقد", "فسخ", "محكمة", "دعوى", "بند", "يحظر", "شروط", "أحكام", "قضائية"],
+                finance: ["سهم", "بنك", "أرباح", "إيداع", "ضريبة", "مبلغ", "جنيه", "ريال", "دولار", "فوائد", "رصيد", "إيرادات"],
+                medical: ["طبيب", "مريض", "دواء", "عيادة", "فحص", "أعراض", "علاج", "تشخيص", "جرعة", "مستشفى"],
+                admin: ["مجلس", "إدارة", "قرار", "اجتماع", "محضر", "توصية", "اعتماد", "مذكرة", "تعميم", "سياسة"]
+            },
+
+            detectDomain(text) {
+                let scores = { legal: 0, finance: 0, medical: 0, admin: 0 };
+                for (let domain in this.DomainConcepts) {
+                    this.DomainConcepts[domain].forEach(kw => {
+                        const count = (text.match(new RegExp(kw, 'g')) || []).length;
+                        scores[domain] += count;
+                    });
+                }
+                let topDomain = 'admin', maxS = -1;
+                for (let d in scores) { if (scores[d] > maxS) { maxS = scores[d]; topDomain = d; } }
+                return { domain: topDomain, confidence: maxS };
+            },
+
+            // 1. خوارزمية تحديد هوية ونوع الوثيقة وتوليد الملف التعاقدي (Dossier Synthesizer)
+            synthesizeDossier(text, domain) {
+                let docType = "وثيقة رسمية عامة";
+                if (/اتفاقية سرية|عدم إفصاح|NDA/i.test(text)) docType = "اتفاقية سرية وعدم إفصاح (NDA)";
+                else if (/عقد تقديم خدمات|عقد خدمات|اتفاقية خدمات/i.test(text)) docType = "عقد تقديم خدمات استشارية/مهنية";
+                else if (/عقد إيجار|عقد إيجاري/i.test(text)) docType = "عقد إيجار تجاري/عقاري";
+                else if (/عقد عمل|عقد توظيف/i.test(text)) docType = "عقد عمل وتوظيف رسمي";
+                else if (/حكم قضائي|منطوق الحكم|حكمت المحكمة/i.test(text)) docType = "صك حكم / قرار قضائي";
+                else if (/محضر اجتماع|محضر مجلس/i.test(text)) docType = "محضر اجتماع مجلس إدارة/لجنة";
+                else if (/عقد|اتفاقية/i.test(text)) docType = "عقد واتفاقية ملزمة";
+
+                const lawMatch = text.match(/(?:الأنظمة واللوائح المعمول بها في|وفقاً لنظام|تخضع هذه الاتفاقية لـ)\s+([\u0621-\u064A\s]{3,30})/);
+
+                return {
+                    docType,
+                    governingLaw: lawMatch ? lawMatch[0] : "الأنظمة واللوائح المعمول بها محلياً",
+                    classification: this.detectConfidentiality(text) || "وثيقة معتمدة ومقيدة",
+                    riskSummary: this.computeRiskDensity(text).level
+                };
+            },
+
+            // 2. خوارزمية سلم الأولوية التفسيرية وتنازع النصوص (Hierarchy of Norms)
+            detectLegalPrecedence(lines) {
+                let precedenceItems = [];
+                let isTracking = false;
+                for (let l of lines) {
+                    if (/(تسري الأولوية الآتية|في حال التعارض بين نصوص|تكون الأولوية في التفسير)/.test(l)) {
+                        isTracking = true; continue;
+                    }
+                    if (isTracking) {
+                        const m = l.match(/^(\d+|[\u0660-\u0669]+|•|-|\*)\s*(.+)/);
+                        if (m) precedenceItems.push(m[2]);
+                        else if (l.length < 50 && /عقد|ملحق|جدول|وثيقة/.test(l)) precedenceItems.push(l);
+                        else break;
+                    }
+                }
+                return precedenceItems.length > 1 ? precedenceItems : null;
+            },
+
+            // 3. خوارزمية سجل الإقرارات والضمانات ونطاق التعويض
+            detectRepsAndWarranties(lines) {
+                let reps = [];
+                lines.forEach(l => {
+                    const m = l.match(/(?:يقر كل طرف ويضمن|يقر ويضمن الطرف الأول|يقر ويضمن الطرف الثاني|يتعهد بتعويض الطرف الآخر)\s*[:\-]?\s*(.+)/);
+                    if (m && m[1].length > 15) reps.push(m[1].trim());
+                });
+                return reps.length > 0 ? reps : null;
+            },
+
+            // 4. خوارزمية خارطة إجراءات الفسخ والإنهاء وخطة الخروج
+            detectTerminationRoadmap(lines) {
+                let roadmap = [];
+                lines.forEach(l => {
+                    const m = l.match(/(?:يحق فسخ العقد|في حال رغبة أحد الطرفين في إنهاء العقد|يترتب على انتهاء العقد أو فسخه|إشعار خطي مدته)\s*[:\-]?\s*(.+)/);
+                    if (m && m[1].length > 15) roadmap.push(m[0].trim());
+                });
+                return roadmap.length > 1 ? roadmap : null;
+            },
+
+            // 5. خوارزمية معايير جودة الخدمة ومستويات الأداء SLA
+            detectSLAMetrics(lines) {
+                let sla = [];
+                lines.forEach(l => {
+                    const m1 = l.match(/(?:زمن الاستجابة|وقت الاستجابة)\s*[:\-]?\s*([^\n،.]+)/);
+                    if (m1) sla.push({ metric: "زمن الاستجابة", val: m1[1] });
+                    const m2 = l.match(/(?:نسبة الجاهزية|التوفر والتشغيل)\s*[:\-]?\s*([^\n،.]+)/);
+                    if (m2) sla.push({ metric: "نسبة الجاهزية والتوفر", val: m2[1] });
+                    const m3 = l.match(/(?:وقت المعالجة|زمن الحل والإصلاح)\s*[:\-]?\s*([^\n،.]+)/);
+                    if (m3) sla.push({ metric: "زمن المعالجة والإصلاح", val: m3[1] });
+                });
+                return sla.length > 0 ? sla : null;
+            },
+
+            // 6. خوارزمية قيد التنازل والتعاقد من الباطن
+            detectAssignmentClause(line) {
+                const match = line.match(/(?:لا يجوز لأي من الطرفين التنازل عن|يحظر التنازل عن هذا العقد|حظر التعاقد من الباطن)\s*(.+)/);
+                if (match) return match[0].trim();
+                return null;
+            },
+
+            extractBilateralObligations(lines) {
+                let p1 = [], p2 = [];
+                lines.forEach(l => {
+                    const m1 = l.match(/(?:يلتزم الطرف الأول|يحق للطرف الأول|على الطرف الأول)\s*[:\-]?\s*(.+)/);
+                    if (m1) p1.push(m1[1]);
+                    const m2 = l.match(/(?:يلتزم الطرف الثاني|يحق للطرف الثاني|على الطرف الثاني)\s*[:\-]?\s*(.+)/);
+                    if (m2) p2.push(m2[1]);
+                });
+                return (p1.length > 0 && p2.length > 0) ? { p1, p2 } : null;
+            },
+
+            detectDisputeResolution(text) {
+                const hasAmicable = /(تسوية ودية|الحل الودّي|التفاوض الودي|خلال \d+ يوماً بصورة ودية)/i.test(text);
+                const hasArbitration = /(التحكيم|مركز التحكيم|هيئة التحكيم|وفقاً للائحة التحكيم)/i.test(text);
+                const courtsMatch = text.match(/(?:تختص محاكم|المحاكم المختصة في|الاختصاص القضائي لمحاكم)\s+([\u0621-\u064A\s]{3,25})/);
+
+                if (hasAmicable || hasArbitration || courtsMatch) {
+                    let steps = [];
+                    if (hasAmicable) steps.push("1. التفاوض والتسوية الودية المباشرة");
+                    if (hasArbitration) steps.push("2. التحكيم التجاري الملزم");
+                    if (courtsMatch) steps.push(`3. المرجعية القضائية النهائية (${courtsMatch[0]})`);
+                    else steps.push("3. المحاكم المختصة وفق النظام الواجب التطبيق");
+                    return steps;
+                }
+                return null;
+            },
+
+            detectForceMajeure(line) {
+                const match = line.match(/(?:القوة القاهرة|الظروف الطارئة|الحوادث الاستثنائية)\s*[:\-]?\s*(.+)/);
+                if (match && match[1].length > 15) return match[1].trim();
+                return null;
+            },
+
+            detectPaymentMilestones(lines) {
+                let milestones = [];
+                lines.forEach(l => {
+                    const m = l.match(/(الدفعة\s+(?:الأولى|المقدمة|الثانية|الثالثة|الأخيرة|الختامية))\s*[:\-]?\s*(.+)/);
+                    if (m) milestones.push({ title: m[1], desc: m[2] });
+                });
+                return milestones.length > 1 ? milestones : null;
+            },
+
+            detectNDAScope(line) {
+                const match = line.match(/(?:السرية وعدم الإفصاح|حماية المعلومات السرية|حقوق الملكية الفكرية)\s*[:\-]?\s*(.+)/);
+                if (match && match[1].length > 15) return match[1].trim();
+                return null;
+            },
+
+            detectOfficialNotices(text) {
+                const match = text.match(/(?:الموطن المختار|الإخطارات والمراسلات الرسمية|عناوين الإشعار)\s*[:\-]?\s*([^\n.]+)/);
+                if (match) return match[0];
+                return null;
+            },
+
+            computeRiskDensity(text) {
+                const severeTerms = text.match(/(غرامة تأخير|فسخ العقد فوراً|مصادرة الضمان|تعويض جابر للضرر|شرط جزائي|إخلال جوهري|حظر مطلق)/g) || [];
+                const warningTerms = text.match(/(يلتزم|يتحمل الطرف|إنذار|إعذار|خلال مدة أقصاها|على نفقته الخاصة)/g) || [];
+                let score = Math.min(100, (severeTerms.length * 20) + (warningTerms.length * 5));
+                let level = "منخفض المخاطر";
+                let color = "#16a34a";
+                if (score >= 60) { level = "عالي الحرج والمخاطر الجزائية"; color = "#dc2626"; }
+                else if (score >= 30) { level = "متوسط الالتزامات والاشتراطات"; color = "#d97706"; }
+                return { score, level, color };
+            },
+
+            detectSWOT(lines) {
+                let swot = { s: [], w: [], o: [], t: [] };
+                let found = false;
+                lines.forEach(l => {
+                    const sm = l.match(/^(?:نقاط القوة|عوامل القوة|الميزات الداخلية)\s*[:\-]\s*(.+)/);
+                    if (sm) { swot.s.push(sm[1]); found = true; }
+                    const wm = l.match(/^(?:نقاط الضعف|عوامل الضعف|الفجوات الداخلية)\s*[:\-]\s*(.+)/);
+                    if (wm) { swot.w.push(wm[1]); found = true; }
+                    const om = l.match(/^(?:الفرص|فرص التحسين|الفرص المتاحة)\s*[:\-]\s*(.+)/);
+                    if (om) { swot.o.push(om[1]); found = true; }
+                    const tm = l.match(/^(?:التهديدات|المخاطر|التحديات الخارجية)\s*[:\-]\s*(.+)/);
+                    if (tm) { swot.t.push(tm[1]); found = true; }
+                });
+                return found ? swot : null;
+            },
+
+            detectLegalCitation(line) {
+                const match = line.match(/(?:استناداً إلى|تأسيساً على|طبقاً لـ|بناءً على)\s+(المادة\s+[\d\u0660-\u0669]+(?:\s+فقرة\s+[\u0621-\u064A])?)\s+من\s+((?:نظام|قانون|لائحة)\s+[\u0621-\u064A\s]{3,35})/);
+                if (match) return { full: match[0], article: match[1], law: match[2] };
+                return null;
+            },
+
+            detectComplianceItem(line) {
+                const match = line.match(/^(?:يشترط|يلزم|يتعين على|يجب تقديم|من اشتراطات)\s+(.+)/);
+                if (match && match[1].length > 10) return match[1].trim();
+                return null;
+            },
+
+            extractMultiCurrency(text) {
+                const currencies = [
+                    { name: "ريال سعودي", reg: /(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(?:ريال سعودي|ريال|ر\.س)/g },
+                    { name: "دولار أمريكي", reg: /(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(?:دولار أمريكي|دولار|\$)/g },
+                    { name: "جنيه مصري", reg: /(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(?:جنيه مصري|جنيه|ج\.م)/g },
+                    { name: "درهم إماراتي", reg: /(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(?:درهم إماراتي|درهم|د\.إ)/g }
+                ];
+                let foundStreams = [];
+                currencies.forEach(c => {
+                    const matches = text.match(c.reg);
+                    if (matches && matches.length > 0) {
+                        foundStreams.push({ currency: c.name, count: matches.length, samples: matches.slice(0, 2) });
+                    }
+                });
+                return foundStreams.length > 1 ? foundStreams : null;
+            },
+
+            detectTone(text) {
+                let litigiousScore = (text.match(/(إنذار|إخلال جسيم|إعذار|فسخ فوري|أضرار|مسؤولية قانونية|دعوى قضائية|مخالفة صريحة)/g) || []).length;
+                let formalScore = (text.match(/(بناءً على|وفقاً لأحكام|تنفيذاً للقرار|المعتمد|نحيطكم علماً|تقرر ما يلي)/g) || []).length;
+                let amicableScore = (text.match(/(يسرنا|رغبة مشتركة|حسن نية|تعزيز التعاون|الشراكة البناءة|يسعدنا)/g) || []).length;
+
+                if (litigiousScore >= 2) return { label: "تصعيدي إنذاري / نزاع قانوني", class: "litigious" };
+                if (amicableScore >= 2 && amicableScore >= litigiousScore) return { label: "تعاوني تشاركي / ودّي", class: "amicable" };
+                return { label: "رسمي تقريري / إداري محايد", class: "formal" };
+            },
+
+            extractNamedEntities(text) {
+                const entities = { orgs: [], persons: [], laws: [], locs: [] };
+                const orgMatches = text.match(/(?:شركة|مؤسسة|وزارة|هيئة|جامعة|مجلس إدارة|محكمة)\s+[\u0621-\u064A\s]{3,35}(?=\s|،|\.|$)/g);
+                if (orgMatches) entities.orgs = [...new Set(orgMatches.map(m => m.trim()))].slice(0, 4);
+
+                const lawMatches = text.match(/(?:نظام|قانون|لائحة|مرسوم ملكي|قرار وزاري)\s+[\u0621-\u064A\s0-9]{3,35}(?=\s|،|\.|$)/g);
+                if (lawMatches) entities.laws = [...new Set(lawMatches.map(m => m.trim()))].slice(0, 3);
+
+                const personMatches = text.match(/(?:السيد|الدكتور|المهندس|الأستاذ|معالي|سعادة)\s+[\u0621-\u064A\s]{3,30}(?=\s|،|\.|$)/g);
+                if (personMatches) entities.persons = [...new Set(personMatches.map(m => m.trim()))].slice(0, 3);
+
+                const locMatches = text.match(/\b(المملكة العربية السعودية|الرياض|جدة|الدمام|القاهرة|دبي|أبوظبي|عمان|الكويت|الدوحة|المنامة)\b/g);
+                if (locMatches) entities.locs = [...new Set(locMatches)];
+
+                return entities;
+            },
+
+            detectDeonticCondition(line) {
+                const match = line.match(/^(?:في حال|إذا|في حالة|إذا تخلّف|إذا أخلّ|عند عدم)\s+(.+?)\s*(?:فـ?إنه يترتب|فإنه يحق|فيكون|يترتب على ذلك|يعد ذلك فسخاً|يلتزم بدفع|يحق للطرف الآخر)\s+(.+)/);
+                if (match) return { condition: match[1].trim(), consequence: match[2].trim() };
+                return null;
+            },
+
+            detectCausalChain(line) {
+                const match = line.match(/^(?:حيث أن|ولما كان|نظراً لـ|بما أن|تأسيساً على)\s+(.+?)\s*(?:وبناءً عليه|لذا فقد تقرر|وترتيباً على ذلك|فقد قررنا|انتهت اللجنة إلى)\s+(.+)/);
+                if (match) return { premise: match[1].trim(), conclusion: match[2].trim() };
+                return null;
+            },
+
+            extractValidityScope(text) {
+                const startM = text.match(/(?:يسري هذا العقد|يبدأ سريان|يعمل بهذا القرار|تاريخ البدء)\s*(?:اعتباراً من|من تاريخ)?\s*[:\-]?\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4}|تاريخ توقيعه)/);
+                const periodM = text.match(/(?:لمدة|فترة سريان قدرها)\s*(\d+|سنة|سنتين|أشهر|عام|عامين)\s*(?:سنوات|أشهر|أعوام)?/);
+                const renewalM = text.match(/(تتجدد تلقائياً|غير قابلة للتجديد|تجدد باتفاق الطرفين)/);
+
+                if (startM || periodM) {
+                    return {
+                        start: startM ? startM[1] : "تاريخ التوقيع المعتمد",
+                        duration: periodM ? periodM[0] : "مدة غير محددة صراحة",
+                        renewal: renewalM ? renewalM[0] : "تخضع للشروط العامة"
+                    };
+                }
+                return null;
+            },
+
+            detectConfidentiality(text) {
+                if (/سري للغاية/i.test(text)) return "سري للغاية ومحمي نظاماً (TOP SECRET)";
+                if (/سري ومكتوم/i.test(text)) return "سري ومكتوم (CONFIDENTIAL)";
+                if (/سري|Strictly Confidential/i.test(text)) return "سري (RESTRICTED)";
+                if (/للاستخدام الداخلي فقط/i.test(text)) return "للاستخدام الداخلي فقط (INTERNAL ONLY)";
+                if (/مسودة غير نهائية|مسودة عمل/i.test(text)) return "مسودة غير نهائية (DRAFT - NOT FINAL)";
+                return null;
+            },
+
+            detectJudicialVerdict(line) {
+                const match = line.match(/^(?:باسم الشعب|باسم صاحب الجلالة|حكمت المحكمة|منطوق الحكم|قررت المحكمة)\s*[:\-]?\s*(.+)/);
+                if (match) return { head: "منطوق الحكم والقرار القضائي", body: match[1].trim() };
+                return null;
+            },
+
+            detectMeetingResolution(line) {
+                const match = line.match(/^(?:قرر المجلس|قررت الجمعية|القرار رقم\s*\d+)\s*[:\-]\s*(.+?)(?:\s*\((بإجماع الأصوات|بالأغلبية|مع تحفظ[^\)]*)\))?$/);
+                if (match) return { decision: match[1].trim(), vote: match[2] || "بإجماع الأصوات" };
+                return null;
+            },
+
+            detectActionItem(line) {
+                const match = line.match(/^(?:المكلف|المسؤول عن التنفيذ|المهمة|إجراء تنفيذي)\s*[:\-]\s*(.+?)\s*(?:تاريخ الاستحقاق|الموعد المحدد)\s*[:\-]\s*(.+)/);
+                if (match) return { task: match[1].trim(), due: match[2].trim() };
+                return null;
+            },
+
+            computeReadability(text) {
+                const words = text.trim().split(/\s+/).filter(w => w.length > 0);
+                const wordCount = words.length;
+                const charCount = text.replace(/\s+/g, '').length;
+                const readingTimeMin = Math.max(1, Math.ceil(wordCount / 170));
+                const uniqueWords = new Set(words.map(w => w.toLowerCase()));
+                const density = wordCount ? Math.round((uniqueWords.size / wordCount) * 100) : 0;
+                return { wordCount, charCount, readingTimeMin, density };
+            },
+
+            extractKeyTakeaways(lines) {
+                const takeaways = [];
+                const triggers = /^(الخلاصة|نستنتج|يوصي|أوصت اللجنة|تقرر|الهدف الرئيسي|النتيجة|تبين أن|يتضح مما سبق|ملاحظة هامة)\s*[:\-]?\s*(.+)/;
+                lines.forEach(l => {
+                    const m = l.match(triggers);
+                    if (m && m[2].length > 15) takeaways.push(m[2].trim());
+                });
+                return takeaways.slice(0, 3);
+            },
+
+            detectLetterhead(lines) {
+                let org = null, ref = null, date = null;
+                for (let idx = 0; idx < Math.min(6, lines.length); idx++) {
+                    const l = lines[idx];
+                    if (/^(المملكة|جمهورية|دولة|سلطنة|وزارة|شركة|مؤسسة|هيئة|رئاسة)/.test(l)) {
+                        org = org ? `${org}<br>${l}` : l;
+                    }
+                    const refMatch = l.match(/(الرقم الإشاري|رقم القيد|المرجع|رقم الصادر|الإشارة)\s*[:\-]\s*([^\s،.]+)/);
+                    if (refMatch) ref = refMatch[0];
+                    const dateMatch = l.match(/(التاريخ|الموافق)\s*[:\-]\s*([^\s،.]+)/);
+                    if (dateMatch) date = dateMatch[0];
+                }
+                if (org || ref || date) {
+                    return { org: org || "المملكة العربية السعودية<br>الجهة الرسمية المعنية", ref: ref || "المرجع: رسمي/عام", date: date || "التاريخ: معتمد" };
+                }
+                return null;
+            },
+
+            detectQA(line) {
+                const m = line.match(/^(?:سؤال|س)\s*[:\-]\s*(.+?)\s*(?:جواب|الإجابة|ج)\s*[:\-]\s*(.+)/);
+                if (m) return { q: m[1].trim(), a: m[2].trim() };
+                return null;
+            },
+
+            detectRiskPriority(line) {
+                if (/(أولوية قصوى|حرج للغاية|خطر حرج|تهديد أمني|Critical Risk)/i.test(line)) return 'critical';
+                if (/(أولوية مرتفعة|عالي الخطورة|مخاطر عالية|High Priority)/i.test(line)) return 'high';
+                if (/(أولوية متوسطة|خطر متوسط|Medium Risk)/i.test(line)) return 'med';
+                if (/(أولوية منخفضة|خطر طفيف|Low Priority)/i.test(line)) return 'low';
+                return null;
+            },
+
+            detectAnnex(line) {
+                const m = line.match(/^(مرفق|ملحق|المشفوعات|المرفقات)\s*(?:رقم\s*)?([^\n:\-]+)?\s*[:\-]\s*(.+)/);
+                if (m) return { title: `${m[1]} ${m[2] || ''}`.trim(), desc: m[3].trim() };
+                return null;
+            },
+
+            detectTafqeet(line) {
+                const m = line.match(/(مبلغ وقدره|فقط|المبلغ الإجمالي)\s*[:\-]?\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(ريال|جنيه|دولار|درهم)?\s*(?:\((?:فقط\s+)?([^\)]+?)(?:\s+لا غير)?\))/);
+                if (m) return { amount: m[2], currency: m[3] || '', tafqeet: m[4] };
+                
+                const numMatch = line.match(/(مبلغ وقدره|المبلغ الإجمالي|بقيمة)\s*[:\-]?\s*(\d{1,3}(?:,\d{3})*)\s*(ريال|جنيه|دولار|درهم)/);
+                if (numMatch) {
+                    const cleanVal = parseInt(numMatch[2].replace(/,/g, ''), 10);
+                    return { amount: numMatch[2], currency: numMatch[3], tafqeet: TafqeetEngine.convert(cleanVal) };
+                }
+                return null;
+            },
+
+            detectFormula(line) {
+                const mathPattern = /^(معادلة|صيغة حساب|طريقة الحساب)\s*[:\-]?\s*([^\n=]+=[^\n]+)/;
+                const directFormula = /^([a-zA-Z\u0621-\u064A\s]{3,25})\s*=\s*([a-zA-Z\u0621-\u064A0-9\s\+\-\*\/٪%()]{5,60})$/;
+                const m1 = line.match(mathPattern);
+                if (m1) return { title: m1[1].trim(), expr: m1[2].trim() };
+                const m2 = line.match(directFormula);
+                if (m2 && /[\+\-\*\/]/.test(m2[2])) return { title: m2[1].trim(), expr: m2[0].trim() };
+                return null;
+            },
+
+            classifySpeechAct(line) {
+                if (/^(نتعهد|نلتزم|أقر أنا|يوافق الطرفان|تعهدت الشركة)/.test(line)) return { act: 'COMMISSIVE', label: 'تعهد والتزام رسمي' };
+                if (/^(يُحظر|يمنع|يجب على|يلزم|ينبغي التنبيه|تحذير)/.test(line)) return { act: 'DIRECTIVE_ALERT', label: 'قيد وشرط إلزامي' };
+                if (/^(بناءً عليه قررنا|تقرر الآتي|نعتمد ما يلي|الخلاصة|نص القرار)/.test(line)) return { act: 'DECLARATION', label: 'قرار وإجراء تنفيذي' };
+                if (/^(رغم|على الرغم من|استثناءً من ذلك|بيد أن)/.test(line)) return { act: 'CONCESSION', label: 'استدراك وتقييد استثنائي' };
+                return { act: 'ASSERTIVE', label: 'محتوى تقريري عادي' };
+            },
+
+            detectDefinition(line) {
+                const match = line.match(/^(?:يقصد بـ|يُقصد بـ|تعريف|المقصود بـ|مصطلح)\s*["'«]?([^:»"']+)["'«]?\s*[:\-]\s*(.+)/);
+                if (match) return { term: match[1].trim(), definition: match[2].trim() };
+                return null;
+            },
+
+            detectLegalClause(line) {
+                const match = line.match(/^(المادة\s+(?:الأولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة|السابعة|الثامنة|التاسعة|العاشرة|\d+)|البند\s+(?:الأول|الثاني|الثالث|الرابع|الخامس|\d+))\s*[:\-]?\s*(.*)/);
+                if (match) return { head: match[1].trim(), body: match[2].trim() };
+                return null;
+            },
+
+            detectMilestone(line) {
+                const match = line.match(/^(المرحلة\s+(?:الأولى|الثانية|الثالثة|الرابعة|\d+)|الخطوة\s+\d+|الطور\s+(?:الأول|الثاني|\d+))\s*[:\-]\s*(.*)/);
+                if (match) return { stage: match[1].trim(), desc: match[2].trim() };
+                return null;
+            },
+
+            detectSignatureEntity(line) {
+                const m = line.match(/^(الطرف الأول|الطرف الثاني|توقيع|المدير العام|الرئيس التنفيذي|المفوض بالتوقيع|رئيس مجلس الإدارة|المعتمد|المشتري|البائع|المحاسب القانوني)\s*[:\-]?\s*(.*)/);
+                if (m) return { role: m[1].trim(), name: m[2].trim() };
+                return null;
+            },
+
+            extractContractFrame(text) {
+                const parties = text.match(/(طرف أول|طرف ثان|المشتري|البائع|المستأجر|المؤجر):\s*([^\n،.]+)/g);
+                const amounts = text.match(/\b\d{1,3}(?:,\d{3})*(?:\.\d+)?\s*(?:جنيه|ريال|دولار|درهم|يورو)\b/g);
+                if (parties && parties.length >= 2) {
+                    return { hasFrame: true, parties: parties, amount: amounts ? amounts[0] : "غير محدد صراحة" };
+                }
+                return { hasFrame: false };
+            },
+
+            detectPresuppositions(line) {
+                const trigger = line.match(/(توقف عن|بدأ في استخدام|استأنف|عاد إلى)\s+([^\n،.]+)/);
+                if (trigger) return `خلفية تاريخية مستنتجة: وُجد استخدام سابق أو حالة سابقة لـ (${trigger[2]}).`;
+                return null;
+            },
+
+            detectContradictions(lines) {
+                let times = [];
+                let contradictions = [];
+                lines.forEach((l, idx) => {
+                    const m = l.match(/(الدوام|العمل|الحضور|الموعد)\s+(حتى|الساعة|في تمام)\s+(\d{1,2}(?::\d{2})?\s*(?:صباحاً|مساءً|عصراً))/);
+                    if (m) times.push({ lineIndex: idx, statement: m[0], text: l });
+                });
+                if (times.length > 1 && times[0].statement !== times[1].statement) {
+                    contradictions.push({ warn: `تعارض زمني منطقي بين سطرين مختلفين: [${times[0].statement}] مقابل [${times[1].statement}]` });
+                }
+                return contradictions;
+            },
+
+            extractKeyMetrics(text) {
+                const metrics = [];
+                const pMatches = text.match(/(\d+(?:\.\d+)?\s*[%٪])/g);
+                if (pMatches) pMatches.slice(0, 3).forEach(m => metrics.push({ val: m, lbl: "نسبة مستهدفة / محققة" }));
+                const fMatches = text.match(/(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(ريال|جنيه|دولار|درهم)/g);
+                if (fMatches) fMatches.slice(0, 2).forEach(m => metrics.push({ val: m, lbl: "مؤشر مالي رصين" }));
+                return metrics;
+            },
+
+            reorderCoherence(lines) {
+                let priority = l => {
+                    if (/^(المملكة|جمهورية|وزارة|شركة|السيد|تحية طيبة|السلام عليكم|عقد|اتفاقية)/.test(l)) return 1;
+                    if (/^(أولاً|مقدمة|تمهيد)/.test(l)) return 2;
+                    if (/^(حيث أن|نظراً لـ|بناءً على)/.test(l)) return 3;
+                    if (/^(قررنا|تقرر|المادة|البند)/.test(l)) return 4;
+                    if (/^(مرفق|ملحق|المرفقات)/.test(l)) return 4.8;
+                    if (/^(الخاتمة|التوصيات|توقيع|الطرف الأول)/.test(l)) return 5;
+                    return 3.5;
+                };
+                return lines.slice().sort((a, b) => priority(a) - priority(b));
+            }
+        };
+
+        // =========================================================================
+        // حزمة الضبط الطباعي والميكرو-طباعي الموسعة (Micro-Typography Suite V9.0)
+        // =========================================================================
+        const TypoEngine = {
+            sanitize(str) { return str.replace(/[\u200B-\u200D\uFEFF]/g, ''); },
+
+            resolveAnaphoraCues(str) {
+                return str.replace(/\b(المشار إليه أعلاه|سالف البيان|المذكورين بعاليه|كما ورد سابقاً|طبقاً لما تقدم)\b/g, 
+                    '<span class="anaphora-tag" title="إحالة سياقية إلى نص سابق">$1 ↩</span>');
+            },
+
+            highlightRevisions(str) {
+                str = str.replace(/\[(?:تم تعديل|معدل|تعديل)\]\s*([^\[\]]+)/g, '<span class="diff-tag-edit">[مُعدّل]</span> $1');
+                str = str.replace(/\[(?:إضافة|جديد|مضاف)\]\s*([^\[\]]+)/g, '<span class="diff-tag-add">[مُضاف]</span> $1');
+                str = str.replace(/\[(?:إلغاء|ملغي|حذف)\]\s*([^\[\]]+)/g, '<span class="diff-tag-del">$1</span>');
+                return str;
+            },
+
+            expandAcronyms(str) {
+                const dict = {
+                    "ش.م.م": "شركة مساهمة مصرية",
+                    "ش.ذ.م.م": "شركة ذات مسؤولية محدودة",
+                    "KSA": "المملكة العربية السعودية",
+                    "VAT": "ضريبة القيمة المضافة",
+                    "SLA": "اتفاقية مستوى الخدمة"
+                };
+                for (let k in dict) {
+                    const reg = new RegExp(`\\b${k}\\b`, 'g');
+                    str = str.replace(reg, `<abbr title="${dict[k]}" style="text-decoration:underline dotted #2563eb; cursor:help;">${k}</abbr>`);
+                }
+                return str;
+            },
+
+            normalizeHonorifics(str) {
+                return str.replace(/\((حفظه الله|رعاه الله|وفقه الله|سلمه الله|رحمه الله|المحترم|عز وجل|تعالى)\)/g, 
+                    '<span class="honorific-badge">$1</span>');
+            },
+
+            normalizeNumeralSystem(str) {
+                const eastern = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+                return str.replace(/([٠-٩])/g, w => eastern.indexOf(w));
+            },
+
+            normalizeTanweenAndDiacritics(str) {
+                return str
+                    .replace(/([\u0621-\u064A])(ا)(ً)/g, '$1ً$2')
+                    .replace(/([\u064B-\u0652]){2,}/g, '$1');
+            },
+
+            normalizeOrthography(str) {
+                return str
+                    .replace(/ـ{2,}/g, 'ـ')
+                    .replace(/\b(إلى|إلي)\b/g, 'إلى')
+                    .replace(/\b(علي)\b(?=\s+(ال|هذا|ذلك|كل|جميع|أنه))/g, 'على')
+                    .replace(/\b(فى)\b/g, 'في')
+                    .replace(/\b(هذا و)\s*/g, 'هذا، و');
+            },
+
+            isolateTechEntities(str) {
+                str = str.replace(/(https?:\/\/[^\s]+)/g, '<bdi class="bidi-tag">$1</bdi>');
+                str = str.replace(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, '<bdi class="bidi-tag">$1</bdi>');
+                return str;
+            },
+
+            normalizeDates(str) {
+                return str.replace(/\b(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4}(?:\s*(?:هـ|م))?)\b/g, '<span class="date-badge">📅 $1</span>');
+            },
+
+            glueOrphanConjunctions(str) {
+                return str
+                    .replace(/(^|\s)(و)\s+([\u0621-\u064A])/g, '$1$2&nbsp;$3')
+                    .replace(/(^|\s)(في|من|عن|إلى|مع)\s+([\u0621-\u064A])/g, '$1$2&nbsp;$3');
+            },
+
+            normalizePunctuationAndQuotes(str) {
+                return str
+                    .replace(/"([^"]+)"/g, '<span class="quote-arabic">«$1»</span>')
+                    .replace(/'([^']+)'/g, '<span class="quote-arabic">«$1»</span>')
+                    .replace(/(\d{4})\s*-\s*(\d{4})/g, '$1–$2')
+                    .replace(/(\d+)\s*-\s*(\d+)/g, '$1–$2')
+                    .replace(/\s+([،,؛;:.\!\?])/g, '$1')
+                    .replace(/([،,؛;:.\!\?])(?!\s|$|\d)/g, '$1 ')
+                    .replace(/\.{2,}/g, '…');
+            },
+
+            injectNbsp(str) {
+                return str.replace(/(\b\d+)\s+(كم|متر|ريال|جنيه|دولار|طن|%|٪)/g, '$1&nbsp;$2')
+                          .replace(/\b(المادة|البند|رقم|جدول|صفحة)\s+(\d+)/g, '$1&nbsp;$2');
+            },
+
+            maskPII(str) {
+                return str.replace(/\b(2|3)\d{13}\b/g, '<mark style="background:#000;color:#000;border-radius:2px;">██████████████</mark>')
+                          .replace(/\b\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}\b/g, '<mark style="background:#000;color:#000;">████-████-████-████</mark>');
+            },
+
+            underlineKeyphrases(str) {
+                return str.replace(/\b(يلتزم|يُحظر|يمنع منعاً باتاً|الشروط والأحكام|القوة القاهرة|حسن النية|الطرف الأول|الطرف الثاني)\b/g, 
+                    '<span class="keyphrase-underlined">$1</span>');
+            },
+
+            smoothBiDi(str) {
+                return str.replace(/([a-zA-Z0-9]+)([\.\!\?،,]+)$/g, '$1\u200F$2');
+            },
+
+            isNumeric(str) {
+                return /^[\d,.\s]+(%|٪|جنيه|ريال|\$)?$/.test(str.trim());
+            }
+        };
+
+        let DocumentIR = [];
+
+        async function handleWordUpload(e) {
+            const f = e.target.files[0];
+            if (!f) return;
+            logA(`قراءة ملف Word: ${f.name}`);
+            try {
+                const arrayBuffer = await f.arrayBuffer();
+                const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+                document.getElementById('rawInput').value = result.value;
+                logA("✅ تم استخراج النص من الوورد بنجاح.");
+            } catch (err) {
+                alert("خطأ أثناء قراءة ملف Word: " + err.message);
+            }
+        }
+
+        // =========================================================================
+        // تشغيل خط المعالجة الخوارزمي الشامل (The Master Cognitive Pipeline V9.0)
+        // =========================================================================
+        function executeSuperCognitivePipeline() {
+            const raw = document.getElementById('rawInput').value;
+            if (!raw.trim()) { alert("يرجى إدخال نص أولاً!"); return; }
+
+            DocumentIR = [];
+            document.getElementById('algoLog').innerText = "> جاري بدء المعالجة المعرفية والاستيعاب اللغوي الشامل V9.0...";
+
+            // 1. المعالجة الأولية
+            logA("Sanitizer, Orthography, Tanween, Revisions, Anaphora & Numerals");
+            let text = TypoEngine.sanitize(raw);
+            text = TypoEngine.normalizeNumeralSystem(text);
+            text = TypoEngine.normalizeOrthography(text);
+            text = TypoEngine.normalizeTanweenAndDiacritics(text);
+            text = TypoEngine.expandAcronyms(text);
+            text = TypoEngine.highlightRevisions(text);
+            text = TypoEngine.resolveAnaphoraCues(text);
+
+            let lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+            // 2. تحليل وتوليد ملف الهوية التعاقدية (Dossier)
+            logA("Synthesizing Document Identity & Contract Dossier");
+            const domainInfo = CognitiveEngine.detectDomain(text);
+            const docDossier = CognitiveEngine.synthesizeDossier(text, domainInfo.domain);
+
+            // 3. تحليل سلم الأولوية التفسيرية وتنازع النصوص
+            logA("Hierarchy of Norms & Conflict-of-Terms Engine");
+            const legalPrecedence = CognitiveEngine.detectLegalPrecedence(lines);
+
+            // 4. تحليل سجل الإقرارات والضمانات
+            logA("Reps, Warranties & Indemnification Scope");
+            const repsAndWarranties = CognitiveEngine.detectRepsAndWarranties(lines);
+
+            // 5. تحليل خارطة الفسخ والإنهاء وخطة الخروج
+            logA("Termination & Exit Strategy Roadmap");
+            const terminationRoadmap = CognitiveEngine.detectTerminationRoadmap(lines);
+
+            // 6. تحليل معايير جودة الخدمة ومستويات الأداء SLA
+            logA("SLA & Service Level Agreement Metrics Board");
+            const slaMetrics = CognitiveEngine.detectSLAMetrics(lines);
+
+            // 7. مصفوفة الالتزامات المتقابلة ومسار فض النزاعات
+            logA("Bilateral Rights Ledger & Dispute Resolution Roadmap");
+            const bilateralObligations = CognitiveEngine.extractBilateralObligations(lines);
+            const disputeRoadmap = CognitiveEngine.detectDisputeResolution(text);
+            const paymentMilestones = CognitiveEngine.detectPaymentMilestones(lines);
+            const officialNotices = CognitiveEngine.detectOfficialNotices(text);
+
+            // 8. تحليل المخاطر ومصفوفة SWOT والكيانات
+            logA("Contractual Risk Density & SWOT Analysis Matrix");
+            const riskAssessment = CognitiveEngine.computeRiskDensity(text);
+            const swotData = CognitiveEngine.detectSWOT(lines);
+            const namedEntities = CognitiveEngine.extractNamedEntities(text);
+            const multiCurrency = CognitiveEngine.extractMultiCurrency(text);
+
+            // 9. النبرة والسريان والترتيب
+            const discourseTone = CognitiveEngine.detectTone(text);
+            const validityScope = CognitiveEngine.extractValidityScope(text);
+            const confidentiality = CognitiveEngine.detectConfidentiality(text);
+            const letterhead = CognitiveEngine.detectLetterhead(lines);
+            const readStats = CognitiveEngine.computeReadability(text);
+            const keyTakeaways = CognitiveEngine.extractKeyTakeaways(lines);
+            const keyMetrics = CognitiveEngine.extractKeyMetrics(text);
+            const contradictions = CognitiveEngine.detectContradictions(lines);
+            const contractFrame = CognitiveEngine.extractContractFrame(text);
+
+            logA("Topological Coherence Reordering");
+            lines = CognitiveEngine.reorderCoherence(lines);
+
+            let docTitle = lines.shift() || "وثيقة رسمية منسقة";
+            docTitle = docTitle.replace(/^[#\-*\d.]+\s*/, '');
+            DocumentIR.push({ type: 'title', text: docTitle });
+
+            let tocList = [];
+            let footnotes = [];
+            let signatures = [];
+            let annexes = [];
+            let complianceList = [];
+
+            let html = "";
+
+            if (confidentiality) {
+                html += `<div class="security-banner">🔒 تصنيف أمني: ${confidentiality}</div>`;
+                DocumentIR.push({ type: 'confidentiality', text: confidentiality });
+            }
+
+            if (letterhead) {
+                html += `
+                    <div class="official-letterhead">
+                        <div class="letterhead-org">${letterhead.org}</div>
+                        <div class="letterhead-meta">
+                            <div>${letterhead.ref}</div>
+                            <div>${letterhead.date}</div>
+                        </div>
+                    </div>
+                `;
+                DocumentIR.push({ type: 'letterhead', org: letterhead.org, ref: letterhead.ref, date: letterhead.date });
+            }
+
+            html += `
+                <div class="doc-hero">
+                    <h1>📄 ${docTitle}</h1>
+                    <div class="doc-meta">
+                        <span class="meta-pill">المجال: <b>${domainInfo.domain}</b></span>
+                        <span class="meta-pill tone-pill">🎯 النبرة: <b>${discourseTone.label}</b></span>
+                        <span class="meta-pill">الكلمات: <b>${readStats.wordCount}</b></span>
+                        <span class="meta-pill">⏱️ وقت القراءة: <b>${readStats.readingTimeMin} دقيقة</b></span>
+                        <span class="meta-pill">📊 التنوع اللغوي: <b>${readStats.density}%</b></span>
+                    </div>
+                </div>
+            `;
+
+            // بطاقة ملف الهوية التعاقدية الشاملة (Dossier Header)
+            html += `
+                <div class="dossier-card">
+                    <b style="font-size:14px; color:#1d4ed8;">📋 ملف الهوية والبيانات التعاقدية (Document Dossier):</b>
+                    <div class="dossier-grid">
+                        <div class="dossier-item"><b>نوع المحرر:</b> ${docDossier.docType}</div>
+                        <div class="dossier-item"><b>النظام المرجعي:</b> ${docDossier.governingLaw}</div>
+                        <div class="dossier-item"><b>درجة السرية:</b> ${docDossier.classification}</div>
+                        <div class="dossier-item"><b>مستوى الحرج:</b> ${docDossier.riskSummary}</div>
+                    </div>
+                </div>
+            `;
+            DocumentIR.push({ type: 'dossier', data: docDossier });
+
+            // شريط قياس المخاطر والالتزامات التعاقدية
+            html += `
+                <div class="risk-meter-box">
+                    <div>
+                        <b>🛡️ مؤشر الحرج والالتزامات التعاقدية:</b> <span style="color:${riskAssessment.color}; font-weight:900;">${riskAssessment.level} (${riskAssessment.score}%)</span>
+                    </div>
+                    <div class="risk-meter-bar">
+                        <div class="risk-meter-fill" style="width:${riskAssessment.score}%; background:${riskAssessment.color};"></div>
+                    </div>
+                </div>
+            `;
+            DocumentIR.push({ type: 'risk-metric', text: `${riskAssessment.level} - مؤشر: ${riskAssessment.score}%` });
+
+            // سلم الأولوية التفسيرية وتنازع النصوص إن وُجد
+            if (legalPrecedence) {
+                html += `
+                    <div class="precedence-box">
+                        <b>📐 سلم الأولوية التفسيرية وقوة حجية الوثائق (Hierarchy of Norms):</b>
+                        <ol>${legalPrecedence.map(p => `<li>${p}</li>`).join('')}</ol>
+                    </div>
+                `;
+                DocumentIR.push({ type: 'precedence', items: legalPrecedence });
+            }
+
+            // مصفوفة الحقوق والالتزامات المتقابلة إن وُجدت
+            if (bilateralObligations) {
+                html += `
+                    <div class="bilateral-grid">
+                        <div class="bilateral-col">
+                            <h5>🔷 التزامات وحقوق الطرف الأول:</h5>
+                            <ul>${bilateralObligations.p1.map(i => `<li>${i}</li>`).join('')}</ul>
+                        </div>
+                        <div class="bilateral-col">
+                            <h5>🔶 التزامات وحقوق الطرف الثاني:</h5>
+                            <ul>${bilateralObligations.p2.map(i => `<li>${i}</li>`).join('')}</ul>
+                        </div>
+                    </div>
+                `;
+                DocumentIR.push({ type: 'bilateral', p1: bilateralObligations.p1, p2: bilateralObligations.p2 });
+            }
+
+            // سجل الإقرارات والضمانات ونطاق التعويض إن وُجد
+            if (repsAndWarranties) {
+                html += `
+                    <div class="reps-box">
+                        <b>🛡️ سجل الإقرارات والضمانات ونطاق التعويض (Reps & Warranties):</b>
+                        <ul style="margin: 8px 18px 0;">${repsAndWarranties.map(r => `<li>${r}</li>`).join('')}</ul>
+                    </div>
+                `;
+                DocumentIR.push({ type: 'reps', items: repsAndWarranties });
+            }
+
+            // خارطة الفسخ والإنهاء إن وُجدت
+            if (terminationRoadmap) {
+                html += `
+                    <div class="termination-box">
+                        <b>🚪 خارطة إجراءات الفسخ والإنهاء وخطة الخروج (Exit Strategy):</b>
+                        <ul style="margin: 8px 18px 0;">${terminationRoadmap.map(t => `<li>${t}</li>`).join('')}</ul>
+                    </div>
+                `;
+                DocumentIR.push({ type: 'termination', items: terminationRoadmap });
+            }
+
+            // بطاقة معايير جودة الخدمة SLA إن وُجدت
+            if (slaMetrics) {
+                html += `
+                    <div style="margin: 16px 0;">
+                        <b style="color:#0f172a; font-size:13.5px;">⚡ معايير جودة الخدمة ومستويات الأداء (SLA Board):</b>
+                        <div class="sla-grid">
+                            ${slaMetrics.map(s => `<div class="sla-card"><b>${s.metric}</b><span>${s.val}</span></div>`).join('')}
+                        </div>
+                    </div>
+                `;
+                DocumentIR.push({ type: 'sla', items: slaMetrics });
+            }
+
+            // مسار فض النزاعات
+            if (disputeRoadmap) {
+                html += `
+                    <div class="dispute-roadmap">
+                        <b>⚖️ مسار تسوية النزاعات والاختصاص القضائي المعتمد:</b>
+                        <div class="dispute-steps">
+                            ${disputeRoadmap.map(s => `<span class="dispute-step-badge">${s}</span>`).join(' ➜ ')}
+                        </div>
+                    </div>
+                `;
+                DocumentIR.push({ type: 'dispute-roadmap', steps: disputeRoadmap });
+            }
+
+            // جدول دفعات السداد
+            if (paymentMilestones) {
+                html += `
+                    <div class="payment-schedule-box">
+                        <h5 style="color:#0f172a; margin-bottom:8px;">💳 جدول المستخلصات والدفعات المالية المعتمدة:</h5>
+                `;
+                paymentMilestones.forEach(pm => {
+                    html += `
+                        <div class="payment-milestone-item">
+                            <b>${pm.title}:</b>
+                            <span>${pm.desc}</span>
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+                DocumentIR.push({ type: 'payment-milestones', items: paymentMilestones });
+            }
+
+            // مصفوفة SWOT
+            if (swotData) {
+                html += `
+                    <div class="swot-grid">
+                        <div class="swot-card swot-s">
+                            <h5>💪 نقاط القوة (Strengths)</h5>
+                            <ul>${swotData.s.map(i => `<li>${i}</li>`).join('')}</ul>
+                        </div>
+                        <div class="swot-card swot-w">
+                            <h5>⚠️ نقاط الضعف (Weaknesses)</h5>
+                            <ul>${swotData.w.map(i => `<li>${i}</li>`).join('')}</ul>
+                        </div>
+                        <div class="swot-card swot-o">
+                            <h5>🌟 الفرص المتاحة (Opportunities)</h5>
+                            <ul>${swotData.o.map(i => `<li>${i}</li>`).join('')}</ul>
+                        </div>
+                        <div class="swot-card swot-t">
+                            <h5>🛑 التهديدات والتحديات (Threats)</h5>
+                            <ul>${swotData.t.map(i => `<li>${i}</li>`).join('')}</ul>
+                        </div>
+                    </div>
+                `;
+                DocumentIR.push({ type: 'swot', data: swotData });
+            }
+
+            // تدفقات العملات المتعددة
+            if (multiCurrency) {
+                html += `
+                    <div class="callout-box" style="background:#f8fafc; border:1px solid #cbd5e1; border-right:6px solid #0284c7;">
+                        <b>💱 حصر التدفقات المالية وتعدد العملات:</b>
+                        <ul style="margin: 6px 18px 0;">
+                `;
+                multiCurrency.forEach(c => {
+                    html += `<li>عملة <b>${c.currency}</b>: وردت ${c.count} مرة (أمثلة: ${c.samples.join(' | ')})</li>`;
+                });
+                html += `</ul></div>`;
+            }
+
+            // الموطن المختار
+            if (officialNotices) {
+                html += `<div class="notices-card">📬 <b>${officialNotices}</b></div>`;
+                DocumentIR.push({ type: 'notices', text: officialNotices });
+            }
+
+            // لوحة الكيانات
+            const hasEntities = namedEntities.orgs.length || namedEntities.laws.length || namedEntities.persons.length || namedEntities.locs.length;
+            if (hasEntities) {
+                html += `
+                    <div class="entity-dashboard">
+                        <h5>🌐 الكيانات الدلالية والمفاهيمية المستخلصة (NER Tagging):</h5>
+                        <div class="entity-chips">
+                `;
+                namedEntities.orgs.forEach(o => html += `<span class="entity-chip chip-org">🏢 ${o}</span>`);
+                namedEntities.laws.forEach(l => html += `<span class="entity-chip chip-law">📜 ${l}</span>`);
+                namedEntities.persons.forEach(p => html += `<span class="entity-chip chip-person">👤 ${p}</span>`);
+                namedEntities.locs.forEach(lc => html += `<span class="entity-chip chip-loc">📍 ${lc}</span>`);
+                html += `</div></div>`;
+            }
+
+            // بطاقة السريان
+            if (validityScope) {
+                html += `
+                    <div class="validity-card">
+                        <b>⏳ سريان ونطاق الوثيقة:</b> تاريخ النفاذ: <u>${validityScope.start}</u> | المدة: <u>${validityScope.duration}</u> | شروط التجديد: <u>${validityScope.renewal}</u>
+                    </div>
+                `;
+                DocumentIR.push({ type: 'validity', text: `سريان الوثيقة: بدءاً من ${validityScope.start}، مدة ${validityScope.duration} (${validityScope.renewal})` });
+            }
+
+            // صندوق المخرجات
+            if (keyTakeaways.length > 0) {
+                html += `
+                    <div class="summary-box">
+                        <h4>📌 أبرز المخرجات والنتائج التنفيذية (Executive Takeaways):</h4>
+                        <ul>
+                `;
+                keyTakeaways.forEach(t => {
+                    html += `<li>${t}</li>`;
+                    DocumentIR.push({ type: 'summary-item', text: t });
+                });
+                html += `</ul></div>`;
+            }
+
+            // شريط المؤشرات
+            if (keyMetrics.length > 0) {
+                html += `<div class="kpi-container">`;
+                keyMetrics.forEach(k => {
+                    html += `
+                        <div class="kpi-card">
+                            <div class="val">${k.val}</div>
+                            <div class="lbl">${k.lbl}</div>
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+            }
+
+            // إطار العقد
+            if (contractFrame.hasFrame) {
+                html += `
+                    <div class="callout-frame">
+                        <b style="color:#065f46;">📋 ملخص الإطار الدلالي للعقد (Frame Semantics Summary):</b>
+                        <ul style="margin: 8px 18px 0;">
+                            <li><b>أطراف التعاقد:</b> ${contractFrame.parties.join(' | ')}</li>
+                            <li><b>القيمة المالية المرصودة:</b> <span style="color:#047857; font-weight:bold;">${contractFrame.amount}</span></li>
+                        </ul>
+                    </div>
+                `;
+            }
+
+            // التعارضات
+            if (contradictions.length > 0) {
+                contradictions.forEach(c => {
+                    html += `<div class="callout-box callout-contradict"><b>⚠️ رصد تعارض منطقي:</b> ${c.warn}</div>`;
+                });
+            }
+
+            html += `
+                <div class="doc-toc" id="docTOC">
+                    <h4>📑 فهرس المحتويات الشجري</h4>
+                    <ul id="tocUL"></ul>
+                </div>
+            `;
+
+            let i = 0;
+            let currentList = null;
+            let sectionCount = 0;
+
+            while (i < lines.length) {
+                let line = lines[i];
+
+                // كشف وحصد التواقيع الرسمية
+                const sigObj = CognitiveEngine.detectSignatureEntity(line);
+                if (sigObj && (i > lines.length - 8)) {
+                    signatures.push(sigObj);
+                    i++; continue;
+                }
+
+                // كشف قيد التنازل والتعاقد من الباطن
+                const assignmentClause = CognitiveEngine.detectAssignmentClause(line);
+                if (assignmentClause) {
+                    flushList();
+                    logA("Formatting Assignment & Subcontracting Restriction Box");
+                    html += `<div class="assignment-box">🚫 <b>قيد التنازل والتعاقد من الباطن:</b> ${assignmentClause}</div>`;
+                    DocumentIR.push({ type: 'assignment', text: assignmentClause });
+                    i++; continue;
+                }
+
+                // كشف تنظيم القوة القاهرة
+                const forceMajeureText = CognitiveEngine.detectForceMajeure(line);
+                if (forceMajeureText) {
+                    flushList();
+                    logA("Formatting Force Majeure & Liability Relief Clause");
+                    html += `
+                        <div class="force-majeure-box">
+                            <b>🌪️ شرط القوة القاهرة والظروف الطارئة:</b> ${forceMajeureText}
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'force-majeure', text: forceMajeureText });
+                    i++; continue;
+                }
+
+                // كشف بروتوكول السرية والملكية الفكرية
+                const ndaText = CognitiveEngine.detectNDAScope(line);
+                if (ndaText) {
+                    flushList();
+                    logA("Formatting NDA & Intellectual Property Safeguard Box");
+                    html += `
+                        <div class="nda-box">
+                            <b>🔒 بروتوكول السرية والملكية الفكرية:</b> ${ndaText}
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'nda', text: ndaText });
+                    i++; continue;
+                }
+
+                // كشف وحصد بنود الامتثال
+                const compItem = CognitiveEngine.detectComplianceItem(line);
+                if (compItem) {
+                    complianceList.push(compItem);
+                }
+
+                // كشف الإسناد القانوني المباشر
+                const citationObj = CognitiveEngine.detectLegalCitation(line);
+                if (citationObj) {
+                    line = line.replace(citationObj.full, `<span class="citation-badge">⚖️ ${citationObj.full}</span>`);
+                }
+
+                // كشف المشروطيات والجزاءات المنطقية
+                const deonticObj = CognitiveEngine.detectDeonticCondition(line);
+                if (deonticObj) {
+                    flushList();
+                    logA("Formatting Deontic Conditional Clause & Penalty Box");
+                    html += `
+                        <div class="deontic-box">
+                            <div class="deontic-condition">⚖️ شرط الالتزام: ${deonticObj.condition}</div>
+                            <div class="deontic-consequence">↳ <b>الأثر / الجزاء القانوني المترتب:</b> ${deonticObj.consequence}</div>
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'deontic', text: `شرط: ${deonticObj.condition} -> أثر: ${deonticObj.consequence}` });
+                    i++; continue;
+                }
+
+                // كشف سلاسل التعليل والبرهان المنطقي
+                const causalObj = CognitiveEngine.detectCausalChain(line);
+                if (causalObj) {
+                    flushList();
+                    logA("Formatting Causal Reasoning & Argumentation Chain");
+                    html += `
+                        <div class="causal-chain">
+                            <div class="causal-premise">💡 حيثيات ومقدمات: ${causalObj.premise}</div>
+                            <div class="causal-conclusion">↳ <b>النتيجة المنطقية المقررة:</b> ${causalObj.conclusion}</div>
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'causal', text: `حيثيات: ${causalObj.premise} -> نتيجة: ${causalObj.conclusion}` });
+                    i++; continue;
+                }
+
+                // كشف المرسوم القضائي ومنطوق الحكم
+                const verdictObj = CognitiveEngine.detectJudicialVerdict(line);
+                if (verdictObj) {
+                    flushList();
+                    logA("Formatting Formal Judicial Decree / Verdict Box");
+                    html += `
+                        <div class="verdict-box">
+                            <div class="verdict-head">⚖️ ${verdictObj.head}</div>
+                            <div class="verdict-body">${verdictObj.body}</div>
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'verdict', text: verdictObj.body });
+                    i++; continue;
+                }
+
+                // كشف بطاقة المهام التنفيذية
+                const actionObj = CognitiveEngine.detectActionItem(line);
+                if (actionObj) {
+                    flushList();
+                    logA("Formatting Action Item & RACI Task Card");
+                    html += `
+                        <div class="action-card">
+                            <b>📋 تكليف تنفيذي:</b> ${actionObj.task} | <b>تاريخ الاستحقاق:</b> <span class="date-badge">📅 ${actionObj.due}</span>
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'action', text: `${actionObj.task} - موعد: ${actionObj.due}` });
+                    i++; continue;
+                }
+
+                // كشف قرارات محاضر الاجتماعات
+                const meetObj = CognitiveEngine.detectMeetingResolution(line);
+                if (meetObj) {
+                    flushList();
+                    logA("Formatting Meeting Resolution & Voting Outcome");
+                    html += `
+                        <div class="meeting-box">
+                            <b>🤝 قرار معتمد:</b> ${meetObj.decision} <span class="meeting-vote-badge">${meetObj.vote}</span>
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'meeting', text: `${meetObj.decision} (${meetObj.vote})` });
+                    i++; continue;
+                }
+
+                // كشف وحصد الملاحق والمرفقات
+                const annexObj = CognitiveEngine.detectAnnex(line);
+                if (annexObj) {
+                    annexes.push(annexObj);
+                    i++; continue;
+                }
+
+                // كشف محاضر الأسئلة والأجوبة
+                const qaObj = CognitiveEngine.detectQA(line);
+                if (qaObj) {
+                    flushList();
+                    logA("Formatting Investigation / Q&A Protocol Card");
+                    html += `
+                        <div class="qa-card">
+                            <div class="qa-q"><span>❓</span> <span>${qaObj.q}</span></div>
+                            <div class="qa-a"><b>الإفادة / الجواب:</b> ${qaObj.a}</div>
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'qa', q: qaObj.q, a: qaObj.a });
+                    i++; continue;
+                }
+
+                // كشف التدقيق والتفقيط المالي
+                const tafqeetObj = CognitiveEngine.detectTafqeet(line);
+                if (tafqeetObj) {
+                    flushList();
+                    logA("Autonomous Arabic Tafqeet Engine");
+                    html += `
+                        <div class="tafqeet-box">
+                            💰 <b>المبلغ المعتمد:</b> ${tafqeetObj.amount} ${tafqeetObj.currency} (${tafqeetObj.tafqeet}).
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'tafqeet', text: `${tafqeetObj.amount} ${tafqeetObj.currency} (${tafqeetObj.tafqeet})` });
+                    i++; continue;
+                }
+
+                // كشف الصيغ والمعادلات الرياضية
+                const formulaObj = CognitiveEngine.detectFormula(line);
+                if (formulaObj) {
+                    flushList();
+                    logA("Formatting Mathematical & Financial Formula Box");
+                    html += `
+                        <div class="formula-box">
+                            <span>${formulaObj.expr}</span>
+                            <span class="formula-title">🧮 ${formulaObj.title}</span>
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'formula', text: `${formulaObj.title}: ${formulaObj.expr}` });
+                    i++; continue;
+                }
+
+                // كشف المواد والبنود القانونية
+                const clauseObj = CognitiveEngine.detectLegalClause(line);
+                if (clauseObj) {
+                    flushList();
+                    logA("Formatting Formal Legal Clause Box");
+                    let styledBody = TypoEngine.maskPII(clauseObj.body);
+                    styledBody = TypoEngine.normalizePunctuationAndQuotes(styledBody);
+                    styledBody = TypoEngine.glueOrphanConjunctions(styledBody);
+                    styledBody = TypoEngine.underlineKeyphrases(styledBody);
+                    styledBody = TypoEngine.normalizeHonorifics(styledBody);
+
+                    html += `
+                        <div class="clause-box">
+                            <div class="clause-head">
+                                <span class="clause-badge">بند رسمي</span>
+                                <span>${clauseObj.head}</span>
+                            </div>
+                            <p style="margin:0;">${styledBody}</p>
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'clause', head: clauseObj.head, text: clauseObj.body });
+                    i++; continue;
+                }
+
+                // كشف خطط العمل والمراحل التنفيذية
+                const milestoneObj = CognitiveEngine.detectMilestone(line);
+                if (milestoneObj) {
+                    flushList();
+                    html += `
+                        <div class="milestone-node">
+                            <span class="milestone-tag">🚩 ${milestoneObj.stage}</span>
+                            <span>${milestoneObj.desc}</span>
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'milestone', stage: milestoneObj.stage, text: milestoneObj.desc });
+                    i++; continue;
+                }
+
+                // كشف التعريفات والمصطلحات
+                const defObj = CognitiveEngine.detectDefinition(line);
+                if (defObj) {
+                    flushList();
+                    html += `
+                        <div class="definition-card">
+                            <b>📖 تعريف (${defObj.term}):</b> ${defObj.definition}
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'definition', term: defObj.term, text: defObj.definition });
+                    i++; continue;
+                }
+
+                // شارات الأولوية والخطورة
+                const priorityLevel = CognitiveEngine.detectRiskPriority(line);
+                let priorityHtml = '';
+                if (priorityLevel) {
+                    priorityHtml = `<span class="priority-badge priority-${priorityLevel}">[أولوية: ${priorityLevel.toUpperCase()}]</span> `;
+                }
+
+                // الضوابط الطباعية
+                line = TypoEngine.maskPII(line);
+                line = TypoEngine.isolateTechEntities(line);
+                line = TypoEngine.normalizeDates(line);
+                line = TypoEngine.normalizePunctuationAndQuotes(line);
+                line = TypoEngine.glueOrphanConjunctions(line);
+                line = TypoEngine.normalizeHonorifics(line);
+                line = TypoEngine.injectNbsp(line);
+
+                // كشف الحواشي والمراجع
+                const fnMatch = line.match(/\[(\d+|هامش:[^\]]+|مصدر:[^\]]+)\]/g);
+                if (fnMatch) {
+                    fnMatch.forEach(fn => {
+                        footnotes.push(fn.replace(/[\[\]]/g, ''));
+                        const fnIndex = footnotes.length;
+                        line = line.replace(fn, `<a href="#fn_${fnIndex}" class="footnote-ref">[${fnIndex}]</a>`);
+                    });
+                }
+
+                const presupposition = CognitiveEngine.detectPresuppositions(line);
+
+                // كشف وبناء الجداول بمحاذاة العلامة العشرية
+                if (line.includes('|') || (i + 1 < lines.length && line.length < 40 && TypoEngine.isNumeric(lines[i+1]))) {
+                    flushList();
+                    logA("Decimal-Point Aligned Table Engine");
+                    let tableRows = [];
+                    if (line.includes('|')) {
+                        while (i < lines.length && lines[i].includes('|')) {
+                            let cells = lines[i].split('|').map(c => c.trim()).filter((c, idx, arr) => !(idx === 0 && c === "") && !(idx === arr.length - 1 && c === ""));
+                            if (cells.length > 1 && !cells.every(c => /^[\-:\s]+$/.test(c))) tableRows.push(cells);
+                            i++;
+                        }
+                    } else {
+                        tableRows.push(["البند / البيان الدلالي", "القيمة العددية"]);
+                        while (i + 1 < lines.length && lines[i].length < 45 && TypoEngine.isNumeric(lines[i+1])) {
+                            tableRows.push([lines[i], lines[i+1]]);
+                            i += 2;
+                        }
+                    }
+                    if (tableRows.length > 0) {
+                        html += renderSmartTable(tableRows);
+                        DocumentIR.push({ type: 'table', rows: tableRows });
+                        continue;
+                    }
+                }
+
+                // كشف العناوين الرئيسية ($H_2$)
+                const isH2 = /^(أولاً|ثانياً|ثالثاً|رابعاً|خامساً|سادساً|سابعاً|\d+\.\s+[^0-9])/.test(line) || line.startsWith('## ');
+                if (isH2 && line.length < 80) {
+                    flushList();
+                    sectionCount++;
+                    const cleanH2 = line.replace(/^[#\-\*]+\s*/, '');
+                    const anchor = `sec_${sectionCount}`;
+                    html += `<h2 id="${anchor}">${cleanH2}</h2>`;
+                    tocList.push({ title: cleanH2, anchor: anchor });
+                    DocumentIR.push({ type: 'h2', text: cleanH2 });
+                    i++; continue;
+                }
+
+                // كشف العناوين الفرعية ($H_3$)
+                if ((line.endsWith(':') || line.endsWith('؟')) && line.length < 60) {
+                    flushList();
+                    html += `<h3>${line}</h3>`;
+                    DocumentIR.push({ type: 'h3', text: line });
+                    i++; continue;
+                }
+
+                // كشف القوائم
+                const isOrd = /^(\d+|[\u0660-\u0669]+)[\.\-\)]\s+(.*)/.exec(line);
+                const isUnord = /^[\-\*•▪]\s+(.*)/.exec(line);
+
+                if (isOrd) {
+                    if (!currentList || currentList.type !== 'ol') { flushList(); currentList = { type: 'ol', items: [] }; }
+                    currentList.items.push(isOrd[2]);
+                    i++; continue;
+                }
+                if (isUnord) {
+                    if (!currentList || currentList.type !== 'ul') { flushList(); currentList = { type: 'ul', items: [] }; }
+                    currentList.items.push(isUnord[1]);
+                    i++; continue;
+                }
+
+                flushList();
+
+                let styledLine = TypoEngine.underlineKeyphrases(line);
+                styledLine = TypoEngine.smoothBiDi(styledLine);
+
+                const speechAct = CognitiveEngine.classifySpeechAct(line);
+
+                if (speechAct.act === 'DIRECTIVE_ALERT') {
+                    html += `<div class="callout-box callout-alert">${priorityHtml}<b>⚠️ ${speechAct.label}:</b> ${styledLine}</div>`;
+                    DocumentIR.push({ type: 'alert', text: line });
+                } else if (speechAct.act === 'DECLARATION') {
+                    html += `<div class="callout-box callout-exec">${priorityHtml}<b>💡 ${speechAct.label}:</b> ${styledLine}</div>`;
+                    DocumentIR.push({ type: 'exec', text: line });
+                } else if (speechAct.act === 'COMMISSIVE') {
+                    html += `<div class="callout-box" style="background:#f0fdf4; border:1px solid #86efac; border-right:6px solid #16a34a; color:#14532d;">${priorityHtml}<b>🤝 ${speechAct.label}:</b> ${styledLine}</div>`;
+                    DocumentIR.push({ type: 'commissive', text: line });
+                } else {
+                    html += `<p>${priorityHtml}${styledLine}</p>`;
+                    DocumentIR.push({ type: 'p', text: line });
+                }
+
+                if (presupposition) {
+                    html += `<small style="display:block; color:#64748b; margin:-8px 0 12px 10px; font-style:italic;">💡 ${presupposition}</small>`;
+                }
+
+                i++;
+            }
+
+            flushList();
+
+            // إدراج قائمة تدقيق الامتثال التفاعلية
+            if (complianceList.length > 0) {
+                logA("Rendering Interactive Compliance Checklist");
+                html += `
+                    <div class="compliance-box">
+                        <h5 style="color:#0f172a; margin-bottom:10px;">📋 قائمة تدقيق الامتثال والاشتراطات الإلزامية (Compliance Audit):</h5>
+                `;
+                complianceList.forEach(item => {
+                    html += `
+                        <div class="compliance-item">
+                            <input type="checkbox">
+                            <span>${item}</span>
+                        </div>
+                    `;
+                    DocumentIR.push({ type: 'compliance', text: item });
+                });
+                html += `</div>`;
+            }
+
+            // فهرس الملاحق
+            if (annexes.length > 0) {
+                logA("Cataloging Official Annexes & Exhibits");
+                html += `
+                    <div class="annex-section">
+                        <h5>📎 فهرس الملاحق والمشفوعات الرسمية:</h5>
+                        <ul style="margin: 6px 18px 0;">
+                `;
+                annexes.forEach(a => {
+                    html += `<li><b>${a.title}:</b> ${a.desc}</li>`;
+                    DocumentIR.push({ type: 'annex-item', text: `${a.title}: ${a.desc}` });
+                });
+                html += `</ul></div>`;
+            }
+
+            // مصفوفة التوقيعات والاعتماد
+            if (signatures.length > 0) {
+                logA("Rendering Official Signatures & Ratification Matrix");
+                html += `<div class="signature-matrix">`;
+                signatures.forEach(s => {
+                    html += `
+                        <div class="sig-block">
+                            <div class="sig-title">${s.role}</div>
+                            <div class="sig-line"></div>
+                            <div class="sig-meta">${s.name || "الاسم والصفة والختم"}</div>
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+                DocumentIR.push({ type: 'signatures', items: signatures });
+            }
+
+            // الحواشي والمراجع
+            if (footnotes.length > 0) {
+                html += `
+                    <div class="doc-footnotes-section">
+                        <h5>📚 الحواشي والمراجع الموثقة:</h5>
+                        <ol style="padding-right: 20px;">
+                `;
+                footnotes.forEach((fn, idx) => {
+                    html += `<li id="fn_${idx + 1}">${fn}</li>`;
+                    DocumentIR.push({ type: 'footnote-item', text: `[${idx+1}] ${fn}` });
+                });
+                html += `</ol></div>`;
+            }
+
+            function flushList() {
+                if (currentList) {
+                    html += `<ul class="doc-list ${currentList.type === 'ol' ? 'ordered' : 'unordered'}">`;
+                    currentList.items.forEach(item => {
+                        let s = TypoEngine.underlineKeyphrases(item);
+                        html += `<li>${s}</li>`;
+                        DocumentIR.push({ type: currentList.type === 'ol' ? 'ol-item' : 'ul-item', text: item });
+                    });
+                    html += `</ul>`;
+                    currentList = null;
+                }
+            }
+
+            document.getElementById('outputContent').innerHTML = html;
+
+            // بناء الفهرس
+            const tocUL = document.getElementById('tocUL');
+            if (tocList.length > 0) {
+                tocList.forEach(t => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<a href="#${t.anchor}">▪ ${t.title}</a>`;
+                    tocUL.appendChild(li);
+                });
+            } else {
+                document.getElementById('docTOC').style.display = 'none';
+            }
+
+            document.getElementById('docSheet').style.display = 'block';
+            document.getElementById('docSheet').scrollIntoView({ behavior: 'smooth' });
+            logA("✅ اكتملت المعالجة الإدراكية الفائقة V9.0 وهندسة واستيعاب المستند بنجاح!");
+        }
+
+        function renderSmartTable(rows) {
+            let t = `<div class="table-wrap"><table class="doc-table"><thead><tr>`;
+            rows[0].forEach(h => t += `<th>${h}</th>`);
+            t += `</tr></thead><tbody>`;
+            for (let r = 1; r < rows.length; r++) {
+                t += `<tr>`;
+                rows[r].forEach(c => {
+                    const isN = TypoEngine.isNumeric(c);
+                    t += `<td class="${isN ? 'numeric-cell' : ''}">${c}</td>`;
+                });
+                t += `</tr>`;
+            }
+            t += `</tbody></table></div>`;
+            return t;
+        }
+
+        // =========================================================================
+        // تصدير ملف Word رسمي (.docx) مع الحفاظ الكامل على الهياكل الموسعة V9.0
+        // =========================================================================
+        async function exportToWordDocx() {
+            if (!DocumentIR.length) { alert("قم بتنسيق المستند أولاً!"); return; }
+
+            logA("جاري تصدير مستند DOCX المعتمد V9.0...");
+            const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, HeadingLevel, AlignmentType } = docx;
+
+            const docChildren = [];
+
+            for (let node of DocumentIR) {
+                if (node.type === 'confidentiality') {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: `🔒 تصنيف أمني: ${node.text}`, bold: true, color: "DC2626" })],
+                        alignment: AlignmentType.CENTER,
+                        spacing: { after: 120 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'letterhead') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: node.org.replace(/<br>/g, ' - '), bold: true, size: 24 }),
+                            new TextRun({ text: `\n${node.ref} | ${node.date}`, size: 20, color: "64748B" })
+                        ],
+                        alignment: AlignmentType.CENTER,
+                        spacing: { after: 200 },
+                        border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: "0F172A" } },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'dossier') {
+                    docChildren.push(new Paragraph({ text: "📋 ملف الهوية والبيانات التعاقدية (Document Dossier):", bold: true, spacing: { before: 100, after: 60 }, bidirectional: true }));
+                    docChildren.push(new Table({
+                        rows: [
+                            new TableRow({
+                                children: [
+                                    new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: `نوع المحرر:\n${node.data.docType}`, bold: true, bidirectional: true })] }),
+                                    new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: `النظام المرجعي:\n${node.data.governingLaw}`, bidirectional: true })] }),
+                                    new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: `درجة السرية:\n${node.data.classification}`, bidirectional: true })] }),
+                                    new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: `مستوى الحرج:\n${node.data.riskSummary}`, bidirectional: true })] })
+                                ]
+                            })
+                        ],
+                        width: { size: 100, type: WidthType.PERCENTAGE }
+                    }));
+                } else if (node.type === 'precedence') {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: "📐 سلم الأولوية التفسيرية (Hierarchy of Norms):\n", bold: true, color: "16A34A" }), new TextRun({ text: node.items.map((i, idx) => `${idx + 1}. ${i}`).join('\n') })],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "16A34A" } },
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'reps') {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: "🛡️ الإقرارات والضمانات ونطاق التعويض:\n", bold: true, color: "2563EB" }), new TextRun({ text: node.items.map(i => `• ${i}`).join('\n') })],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "2563EB" } },
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'termination') {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: "🚪 خارطة إجراءات الفسخ والإنهاء:\n", bold: true, color: "E11D48" }), new TextRun({ text: node.items.map(i => `• ${i}`).join('\n') })],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "E11D48" } },
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'sla') {
+                    docChildren.push(new Paragraph({ text: "⚡ معايير جودة الخدمة ومستويات الأداء SLA:", bold: true, spacing: { before: 80, after: 60 }, bidirectional: true }));
+                    const slaRows = node.items.map(s => new TableRow({
+                        children: [
+                            new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: s.metric, bold: true, bidirectional: true })] }),
+                            new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: s.val, bidirectional: true })] })
+                        ]
+                    }));
+                    docChildren.push(new Table({ rows: slaRows, width: { size: 100, type: WidthType.PERCENTAGE } }));
+                } else if (node.type === 'assignment') {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: "🚫 قيد التنازل والتعاقد من الباطن: ", bold: true, color: "C026D3" }), new TextRun({ text: node.text })],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "C026D3" } },
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'bilateral') {
+                    const p1Text = node.p1.map(i => `• ${i}`).join('\n');
+                    const p2Text = node.p2.map(i => `• ${i}`).join('\n');
+                    docChildren.push(new Paragraph({
+                        text: "🔷 مصفوفة الحقوق والالتزامات المتقابلة بين الأطراف:",
+                        bold: true,
+                        spacing: { before: 140, after: 80 },
+                        bidirectional: true
+                    }));
+                    docChildren.push(new Table({
+                        rows: [
+                            new TableRow({
+                                children: [
+                                    new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, shading: { fill: "F1F5F9" }, children: [new Paragraph({ text: "التزامات وحقوق الطرف الأول", bold: true, bidirectional: true })] }),
+                                    new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, shading: { fill: "F1F5F9" }, children: [new Paragraph({ text: "التزامات وحقوق الطرف الثاني", bold: true, bidirectional: true })] })
+                                ]
+                            }),
+                            new TableRow({
+                                children: [
+                                    new TableCell({ children: [new Paragraph({ text: p1Text, bidirectional: true })] }),
+                                    new TableCell({ children: [new Paragraph({ text: p2Text, bidirectional: true })] })
+                                ]
+                            })
+                        ],
+                        width: { size: 100, type: WidthType.PERCENTAGE }
+                    }));
+                } else if (node.type === 'dispute-roadmap') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: "⚖️ مسار تسوية النزاعات والاختصاص القضائي:\n", bold: true, color: "0D9488" }),
+                            new TextRun({ text: node.steps.join('  ➜  '), bold: true })
+                        ],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "0D9488" } },
+                        spacing: { before: 100, after: 100 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'force-majeure') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: "🌪️ شرط القوة القاهرة والظروف الطارئة: ", bold: true, color: "D97706" }),
+                            new TextRun({ text: node.text })
+                        ],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "D97706" } },
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'nda') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: "🔒 بروتوكول السرية والملكية الفكرية: ", bold: true, color: "DB2777" }),
+                            new TextRun({ text: node.text })
+                        ],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "DB2777" } },
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'payment-milestones') {
+                    docChildren.push(new Paragraph({ text: "💳 جدول المستخلصات والدفعات المالية المعتمدة:", bold: true, spacing: { before: 120, after: 80 }, bidirectional: true }));
+                    const pRows = node.items.map(pm => new TableRow({
+                        children: [
+                            new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: pm.title, bold: true, bidirectional: true })] }),
+                            new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: pm.desc, bidirectional: true })] })
+                        ]
+                    }));
+                    docChildren.push(new Table({ rows: pRows, width: { size: 100, type: WidthType.PERCENTAGE } }));
+                } else if (node.type === 'notices') {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: `📬 ${node.text}`, bold: true, color: "475569" })],
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'risk-metric') {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: `🛡️ تقييم المخاطر: ${node.text}`, bold: true, color: "D97706" })],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "D97706" } },
+                        spacing: { before: 100, after: 100 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'compliance') {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: `[ ] اشتراط امتثال: ${node.text}`, bold: true, color: "059669" })],
+                        spacing: { before: 60, after: 60 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'validity') {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: `⏳ ${node.text}`, bold: true, color: "15803D" })],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "15803D" } },
+                        spacing: { before: 100, after: 100 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'deontic') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: "⚖️ التزام مشروط: ", bold: true, color: "EA580C" }),
+                            new TextRun({ text: node.text })
+                        ],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "EA580C" } },
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'causal') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: "💡 برهان وحيثيات: ", bold: true, color: "C026D3" }),
+                            new TextRun({ text: node.text })
+                        ],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "C026D3" } },
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'title') {
+                    docChildren.push(new Paragraph({
+                        text: node.text,
+                        heading: HeadingLevel.TITLE,
+                        alignment: AlignmentType.CENTER,
+                        spacing: { before: 200, after: 260 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'verdict') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: "⚖️ منطوق الحكم والقرار القضائي:\n", bold: true, color: "B45309" }),
+                            new TextRun({ text: node.text, bold: true })
+                        ],
+                        border: { 
+                            top: { style: BorderStyle.SINGLE, size: 12, color: "D97706" },
+                            bottom: { style: BorderStyle.SINGLE, size: 12, color: "D97706" },
+                            right: { style: BorderStyle.SINGLE, size: 24, color: "D97706" },
+                            left: { style: BorderStyle.SINGLE, size: 12, color: "D97706" }
+                        },
+                        spacing: { before: 140, after: 140 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'action') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: "📋 تكليف تنفيذي: ", bold: true, color: "0284C7" }),
+                            new TextRun({ text: node.text })
+                        ],
+                        border: { right: { style: BorderStyle.SINGLE, size: 20, color: "0284C7" } },
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'meeting') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: "🤝 قرار محضر الاجتماع: ", bold: true, color: "059669" }),
+                            new TextRun({ text: node.text })
+                        ],
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'h2') {
+                    docChildren.push(new Paragraph({
+                        text: node.text,
+                        heading: HeadingLevel.HEADING_1,
+                        spacing: { before: 320, after: 120 },
+                        keepNext: true,
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'h3') {
+                    docChildren.push(new Paragraph({
+                        text: node.text,
+                        heading: HeadingLevel.HEADING_2,
+                        spacing: { before: 200, after: 100 },
+                        keepNext: true,
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'qa') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: `❓ س: ${node.q}\n`, bold: true, color: "1D4ED8" }),
+                            new TextRun({ text: `✔ ج: ${node.a}` })
+                        ],
+                        spacing: { before: 80, after: 100 },
+                        border: { right: { style: BorderStyle.SINGLE, size: 20, color: "1D4ED8" } },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'tafqeet') {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: `💰 ${node.text}`, bold: true, color: "0D9488" })],
+                        border: { right: { style: BorderStyle.SINGLE, size: 20, color: "0D9488" } },
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'summary-item') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: "📌 مخرج تنفيذي: ", bold: true, color: "059669" }),
+                            new TextRun({ text: node.text })
+                        ],
+                        border: { right: { style: BorderStyle.SINGLE, size: 20, color: "10B981" } },
+                        spacing: { before: 60, after: 60 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'formula') {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: `🧮 ${node.text}`, font: "Courier New", color: "0284C7", bold: true })],
+                        alignment: AlignmentType.CENTER,
+                        spacing: { before: 120, after: 120 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'clause') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: `[${node.head}] `, bold: true, color: "0284C7" }),
+                            new TextRun({ text: node.text })
+                        ],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "0284C7" } },
+                        spacing: { before: 120, after: 120 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'milestone') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: `🚩 ${node.stage}: `, bold: true, color: "2563EB" }),
+                            new TextRun({ text: node.text })
+                        ],
+                        spacing: { before: 80, after: 80 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'definition') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: `📖 تعريف (${node.term}): `, bold: true, color: "7E22CE" }),
+                            new TextRun({ text: node.text })
+                        ],
+                        border: { right: { style: BorderStyle.SINGLE, size: 20, color: "A855F7" } },
+                        spacing: { before: 100, after: 100 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'p') {
+                    docChildren.push(new Paragraph({
+                        children: [new TextRun({ text: node.text, size: 26 })],
+                        spacing: { after: 140, line: 360 },
+                        alignment: AlignmentType.JUSTIFIED,
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'alert') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: "⚠️ قيد وشرط إلزامي: ", bold: true, color: "E11D48" }),
+                            new TextRun({ text: node.text })
+                        ],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "E11D48" } },
+                        spacing: { before: 120, after: 120 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'exec' || node.type === 'commissive') {
+                    docChildren.push(new Paragraph({
+                        children: [
+                            new TextRun({ text: "💡 إجراء معتمد / تعهد: ", bold: true, color: "059669" }),
+                            new TextRun({ text: node.text })
+                        ],
+                        border: { right: { style: BorderStyle.SINGLE, size: 24, color: "059669" } },
+                        spacing: { before: 120, after: 120 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'ol-item' || node.type === 'ul-item' || node.type === 'footnote-item' || node.type === 'annex-item') {
+                    docChildren.push(new Paragraph({
+                        text: (node.type === 'ol-item' ? "• " : (node.type === 'footnote-item' ? "" : (node.type === 'annex-item' ? "📎 " : "▪ "))) + node.text,
+                        indent: { right: 360 },
+                        spacing: { after: 70 },
+                        bidirectional: true
+                    }));
+                } else if (node.type === 'table') {
+                    const tableRows = node.rows.map((row, rIdx) => {
+                        return new TableRow({
+                            children: row.map(cell => new TableCell({
+                                width: { size: Math.floor(100 / row.length), type: WidthType.PERCENTAGE },
+                                shading: rIdx === 0 ? { fill: "0F172A" } : (rIdx % 2 === 0 ? { fill: "F8FAFC" } : {}),
+                                children: [new Paragraph({
+                                    children: [new TextRun({ 
+                                        text: cell, 
+                                        bold: rIdx === 0, 
+                                        color: rIdx === 0 ? "FFFFFF" : "000000" 
+                                    })],
+                                    alignment: TypoEngine.isNumeric(cell) ? AlignmentType.LEFT : AlignmentType.RIGHT,
+                                    bidirectional: true
+                                })]
+                            }))
+                        });
+                    });
+
+                    docChildren.push(new Table({
+                        rows: tableRows,
+                        width: { size: 100, type: WidthType.PERCENTAGE }
+                    }));
+                    docChildren.push(new Paragraph({ text: "", spacing: { after: 140 } }));
+                } else if (node.type === 'signatures') {
+                    const sigCells = node.items.map(s => new TableCell({
+                        width: { size: Math.floor(100 / node.items.length), type: WidthType.PERCENTAGE },
+                        children: [
+                            new Paragraph({ text: s.role, bold: true, alignment: AlignmentType.CENTER, bidirectional: true }),
+                            new Paragraph({ text: "\n\n__________________", alignment: AlignmentType.CENTER, bidirectional: true }),
+                            new Paragraph({ text: s.name || "الاسم والاعتماد", size: 18, alignment: AlignmentType.CENTER, bidirectional: true })
+                        ]
+                    }));
+
+                    docChildren.push(new Paragraph({ text: "", spacing: { before: 240 } }));
+                    docChildren.push(new Table({
+                        rows: [new TableRow({ children: sigCells })],
+                        width: { size: 100, type: WidthType.PERCENTAGE }
+                    }));
+                }
+            }
+
+            const doc = new Document({
+                sections: [{
+                    properties: { page: { margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 } } },
+                    children: docChildren
+                }]
+            });
+
+            const blob = await Packer.toBlob(doc);
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = "مستند_سيادي_حاكم_V9.docx";
+            a.click();
+            logA("✅ تم تحميل وتصدير ملف الـ DOCX الرسمي بنجاح!");
+        }
+    </script>
+</body>
+</html>
