@@ -1,0 +1,34 @@
+name: Build offline package
+on:
+  push:
+    branches:
+      - offline-local-runtime
+    paths:
+      - .github/workflows/offline-package.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download browser libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vendor
+          curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js' -o vendor/mammoth.browser.min.js
+          curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js' -o vendor/docx.umd.min.js
+          curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js' -o vendor/ort.min.js
+          curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort-wasm-simd-threaded.wasm' -o vendor/ort-wasm-simd-threaded.wasm
+          for f in vendor/*; do test "$(wc -c < "$f")" -gt 1000; done
+      - name: Package complete offline project
+        run: zip -r formatting-offline.zip . -x '.git/*' '.github/*'
+      - name: Upload offline package
+        uses: actions/upload-artifact@v4
+        with:
+          name: formatting-offline
+          path: formatting-offline.zip
+          retention-days: 14
