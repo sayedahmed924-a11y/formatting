@@ -59,6 +59,7 @@
       return { ready: false, reason: "ONNX Runtime غير موجود محلياً. شغّل أداة تجهيز المكتبات أولاً." };
     }
     try {
+      if (root.ort.env && root.ort.env.wasm) root.ort.env.wasm.wasmPaths = "./vendor/";
       const session = await root.ort.InferenceSession.create(path || "./models/arabic-format.onnx", { executionProviders: ["wasm"] });
       root.OfflineIntelligence.model = session;
       return { ready: true, inputs: session.inputNames, outputs: session.outputNames };
