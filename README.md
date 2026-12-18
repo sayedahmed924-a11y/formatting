@@ -32,3 +32,7 @@ py -m http.server 8765
 - راجع التنسيق الناتج يدويًا، خاصة المستندات الرسمية.
 
 راجع `models/README.md` و`vendor/README.md` للتفاصيل.
+
+
+## بناء الحزمة دون تنزيل يدوي
+يمكن إنشاء حزمة Offline من تبويب GitHub Actions عبر تشغيل workflow باسم **Build offline package**. ينزّل GitHub المكتبات إلى `vendor/` ويتحقق منها ثم يرفق ملف ZIP كـ Artifact.
