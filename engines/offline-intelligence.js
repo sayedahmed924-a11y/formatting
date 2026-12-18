@@ -8,9 +8,9 @@
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   const normalize = s => String(s || "").replace(/[\u064B-\u065F\u0670]/g, "").replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").trim();
   const patterns = {
-    heading: /^(?:الباب|الفصل|القسم|المادة|المبحث|أولاً|ثانياً|ثالثاً|رابعاً|خامساً|تمهيد|مقدمة|خاتمة|التوصيات|النتائج|الملخص)(?:\\s|[:：.-]|$)/i,
-    numbered: /^(?:[٠-٩۰-۹0-9]+[.)、-]|(?:\\d+|[٠-٩]+)\\s*[-ـ])/,
-    bullet: /^[•▪◦*-]\\s*/,
+    heading: /^(?:الباب|الفصل|القسم|المادة|المبحث|أولاً|ثانياً|ثالثاً|رابعاً|خامساً|تمهيد|مقدمة|خاتمة|التوصيات|النتائج|الملخص)(?:\s|[:：.-]|$)/i,
+    numbered: /^(?:[٠-٩۰-۹0-9]+[.)、-]|(?:\d+|[٠-٩]+)\s*[-ـ])/,
+    bullet: /^[•▪◦*-]\s*/,
     question: /^(?:سؤال|س:|السؤال|ما هو|لماذا|كيف)/
   };
   function classifyLine(line) {
@@ -21,11 +21,11 @@
     if (patterns.bullet.test(t)) return "bullet-list";
     if (patterns.question.test(t)) return "question";
     if (/^(?:تنبيه|ملاحظة|تحذير|هام|ملحوظة)[:：]/.test(t)) return "notice";
-    if (/^[\\d٠-٩۰-۹.,،٪%\\s/-]+$/.test(t)) return "numeric";
+    if (/^[\d٠-٩۰-۹.,،٪%\s/-]+$/.test(t)) return "numeric";
     return "paragraph";
   }
   function analyze(source) {
-    const lines = String(source || "").split(/\\r?\\n/);
+    const lines = String(source || "").split(/\r?\n/);
     const counts = Object.create(null);
     lines.forEach(line => { const k = classifyLine(line); counts[k] = (counts[k] || 0) + 1; });
     return {
@@ -36,7 +36,7 @@
       notices: counts.notice || 0,
       questions: counts.question || 0,
       categories: counts,
-      language: /[\\u0600-\\u06FF]/.test(source) ? "ar" : "und",
+      language: /[\u0600-\u06FF]/.test(source) ? "ar" : "und",
       confidence: clamp(0.55 + Math.min(lines.length, 100) / 500, 0.55, 0.75)
     };
   }
