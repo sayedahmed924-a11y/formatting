@@ -437,6 +437,10 @@
     blocks = semanticLayer.blocks;
     const reportProfile = detectReportProfile(source);
     blocks = applyReportContext(lines, blocks, reportProfile);
+    const reportVocabularyMatches = root.ReportVocabularyArabic
+      ? root.ReportVocabularyArabic.findMatches(source, 120) : [];
+    const reportVocabularyDomains = Object.create(null);
+    reportVocabularyMatches.forEach(entry => { reportVocabularyDomains[entry.domain] = (reportVocabularyDomains[entry.domain] || 0) + 1; });
     const counts = Object.create(null);
     blocks.forEach(block => { counts[block.type] = (counts[block.type] || 0) + 1; });
     const paragraphsDetail = analyzeParagraphs(lines, blocks);
@@ -500,7 +504,7 @@
     }
   }
   root.OfflineIntelligence = {
-    version: "1.8.0",
+    version: "1.9.0",
     model: null,
     analyze,
     inferLayout,
