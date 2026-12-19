@@ -429,6 +429,7 @@
     <script src="./engines/word-ooxml-intelligence.js"></script>
     <script src="./vendor/tesseract.min.js"></script>
     <script src="./engines/word-visual-intelligence.js"></script>
+    <script src="./engines/local-vision-model.js"></script>
     <script src="./engines/offline-intelligence.js"></script>
     <script>
         function logA(name) {
@@ -1081,6 +1082,19 @@
                         logA("بدء التعرف البصري المحلي على الصور والرسوم المضمنة (OCR عربي + إنجليزي)...");
                         try {
                             const visual = await WordVisualIntelligence.recognize(structure, window.JSZip);
+                            const visualZip = await window.JSZip.loadAsync(file);
+                            for (const item of visual.images) {
+                                if (item.status === "processed" && item.mediaTarget && window.LocalVisionModel) {
+                                    try {
+                                        const mediaPath = ("word/" + item.mediaTarget).split("/").reduce((parts, part) => { if (part === "..") parts.pop(); else if (part && part !== ".") parts.push(part); return parts; }, []).join("/");
+                                        const mediaEntry = visualZip.file(mediaPath);
+                                        if (mediaEntry) {
+                                            item.vision = await LocalVisionModel.classify(await mediaEntry.async("blob"));
+                                            logA("تحليل الرؤية: " + item.vision.top.slice(0,3).map(x => x.label + " (" + Math.round(x.score*100) + "%)").join("، "));
+                                        }
+                                    } catch (visionError) { item.visionError = visionError.message; logA("تعذر تصنيف الصورة بالنموذج المحلي: " + visionError.message); }
+                                }
+                            }
                             window.__lastWordVisual = visual;
                             logA(`نتائج OCR: معالجة ${visual.summary.processed} صورة، نص مستخرج من ${visual.summary.withText} صورة، ${visual.summary.possibleCharts} رسوم/مخططات محتملة تحتاج مراجعة.`);
                             visual.images.forEach((item, index) => {
