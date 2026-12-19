@@ -451,6 +451,7 @@
     return { lines: lines.length, words, paragraphs: counts.paragraph || 0, headings: headingCount,
       lists: (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0), notices: (counts.warning || 0) + (counts.notice || 0),
       questions: counts.question || 0, categories: counts, blocks, paragraphsDetail, documentType, reportProfile,
+      reportVocabulary: (() => { const matches = root.ReportVocabularyArabic ? root.ReportVocabularyArabic.findMatches(source, 120) : []; const domains = Object.create(null); matches.forEach(x => { domains[x.domain] = (domains[x.domain] || 0) + 1; }); return { count: root.ReportVocabularyArabic ? root.ReportVocabularyArabic.count : 0, matched: matches.length, matches, domains }; })(),
       semanticCoherence: semanticLayer.coherence, semanticEvaluated: semanticLayer.evaluated,
       language: /[\\u0600-\\u06FF]/.test(source) ? "ar" : "und", structureDensity: density,
       confidence: clamp(blocks.reduce((n, b) => n + b.confidence, 0) / Math.max(1, blocks.length), 0.4, 0.98) };
