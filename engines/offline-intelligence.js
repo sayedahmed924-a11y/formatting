@@ -166,8 +166,8 @@
     let x = seed >>> 0;
     return () => { x = (1664525 * x + 1013904223) >>> 0; return (x / 4294967296 - 0.5) * 0.18; };
   }
-  function createNeuralModel(inputSize, hiddenSize, outputSize) {
-    const rand = neuralRandom(73129 + outputSize * 17);
+  function createNeuralModel(inputSize, hiddenSize, outputSize, seedOffset) {
+    const rand = neuralRandom(73129 + outputSize * 17 + (seedOffset || 0));
     return { inputSize, hiddenSize, outputSize,
       w1: Array.from({length:hiddenSize},()=>Array.from({length:inputSize},rand)), b1:Array(hiddenSize).fill(0),
       w2: Array.from({length:outputSize},()=>Array.from({length:hiddenSize},rand)), b2:Array(outputSize).fill(0) };
@@ -179,8 +179,8 @@
     const max = Math.max(...logits), exps = logits.map(v=>Math.exp(v-max)), total=exps.reduce((a,b)=>a+b,0);
     return { hidden, probs: exps.map(v=>v/total) };
   }
-  function trainNeuralModel(samples, labels, epochs) {
-    const model = createNeuralModel(32, 20, labels.length), rate = 0.12;
+  function trainNeuralModel(samples, labels, epochs, seedOffset) {
+    const model = createNeuralModel(32, 20, labels.length, seedOffset), rate = 0.12;
     for (let epoch=0; epoch<epochs; epoch++) for (const sample of samples) {
       const x=neuralFeatures(sample.key), target=labels.indexOf(sample.preferredType);
       if(target<0) continue;
@@ -203,7 +203,7 @@
     const signature=samples.map(x=>x.key+"::"+x.preferredType).join("|");
     let model=readNeuralModel();
     if(!model||model.signature!==signature||model.labels.join("|")!==labels.join("|")) {
-      model=trainNeuralModel(samples,labels,100); model.labels=labels; model.sampleCount=samples.length; model.signature=signature;
+      model=[0,1,2].map(seed=>{ const m=trainNeuralModel(samples,labels,100,seed*7919); m.labels=labels; m.sampleCount=samples.length; m.signature=signature; return m; });
       try { root.localStorage.setItem(NEURAL_KEY,JSON.stringify(model)); } catch (_) {}
     }
     return (neuralCache={ready:true,samples:samples.length,labels:labels.length,model});
@@ -211,9 +211,11 @@
   function neuralPredict(text) {
     const state=getNeuralState();
     if(!state.ready) return {ready:false};
-    const pass=neuralForward(state.model,neuralFeatures(text));
-    const best=pass.probs.indexOf(Math.max(...pass.probs));
-    return {ready:true,type:state.model.labels[best],confidence:pass.probs[best]};
+    const models=Array.isArray(state.model)?state.model:[state.model];
+    const passes=models.map(model=>neuralForward(model,neuralFeatures(text)).probs);
+    const probs=passes[0].map((_,i)=>passes.reduce((sum,p)=>sum+p[i],0)/passes.length);
+    const best=probs.indexOf(Math.max(...probs));
+    return {ready:true,type:state.model[0].labels[best],confidence:probs[best],ensembleSize:models.length};
   }
   function analyze(source) {
     const lines = String(source || "").split(/\r?\n/);
@@ -266,7 +268,7 @@
     data.corrections.push({ key, preferredType, updatedAt: new Date().toISOString() });
     data.corrections = data.corrections.slice(-500);
     neuralCache = null;
-    try { root.localStorage.setItem(STORE_KEY, JSON.stringify(data)); return true;
+    try { root.localStorage.setItem(STORE_KEY, JSON.stringify(data)); return true; }
     catch (_) { return false; }
   }
   async function loadOnnxModel(path) {
@@ -283,7 +285,7 @@
     }
   }
   root.OfflineIntelligence = {
-    version: "1.3.0",
+    version: "1.4.0",
     model: null,
     analyze,
     inferLayout,
