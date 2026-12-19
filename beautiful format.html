@@ -1097,6 +1097,8 @@
                 logA(`فهم سياق المستند: ${(semanticInsight.blocks || []).filter(b => b.context && b.context.sectionPath && b.context.sectionPath.length).length} فقرة مرتبطة بهيكل الأقسام، و${(semanticInsight.blocks || []).filter(b => (b.signals || []).includes("heading-supported-by-following-paragraph")).length} عنواناً تم التحقق منه بسياق الفقرة التالية.`);
                 logA(`طبقة الانتباه الدلالي: متوسط ترابط المحتوى ${Math.round((semanticInsight.semanticCoherence || 0) * 100)}% عبر ${semanticInsight.semanticEvaluated || 0} كتلة، مع رصد الروابط الموضوعية بين الفقرات.`);
                 logA(`محلل التقارير المتخصص: نوع التقرير ${semanticInsight.reportProfile?.type || "general"}، درجة التمييز ${Math.round((semanticInsight.reportProfile?.confidence || 0) * 100)}%، مع ربط كل كتلة بدورها داخل التقرير.`);
+                const ds = semanticInsight.documentStructure || {};
+                logA(`محلل البنية المتقدم: ${ds.tableRows || 0} صفوف جداول، ${ds.captions || 0} تسميات للأشكال والجداول، ${ds.ideaBlocks || 0} أفكار وعناوين فرعية محتملة، ${(ds.listGroups || []).length} مجموعات قوائم متعددة الأنماط.`);
             }
 
             // 1. المعالجة الأولية
@@ -1206,8 +1208,8 @@
             // ملخص فهم المحتوى: توصيات بنيوية دون إعادة صياغة النص الأصلي
             if (semanticInsight) {
                 const typeLabels = { academic: 'محتوى أكاديمي', administrative: 'محتوى إداري', legal: 'محتوى قانوني', financial: 'محتوى مالي', technical: 'محتوى تقني', scientific: 'محتوى علمي', general: 'محتوى عام' };
-                html += `<div class="dossier-card" style="border-right:5px solid #0d9488;"><b style="color:#0f766e;">🧠 تحليل بنية المحتوى</b><div class="dossier-grid"><div class="dossier-item"><b>التصنيف:</b> ${typeLabels[semanticInsight.documentType.type] || 'محتوى عام'}</div><div class="dossier-item"><b>ثقة التحليل:</b> ${Math.round(semanticInsight.confidence * 100)}%</div><div class="dossier-item"><b>العناوين المكتشفة:</b> ${semanticInsight.headings}</div><div class="dossier-item"><b>عناصر القوائم:</b> ${semanticInsight.lists}</div><div class="dossier-item"><b>الفقرات المحللة:</b> ${(semanticInsight.paragraphsDetail || []).length}</div><div class="dossier-item"><b>العلاقات المنطقية:</b> ${(semanticInsight.paragraphsDetail || []).filter(p => p.relation !== "neutral").length}</div><div class="dossier-item"><b>الفقرات المرتبطة بالأقسام:</b> ${(semanticInsight.blocks || []).filter(b => b.context && b.context.sectionPath && b.context.sectionPath.length).length}</div></div></div>`;
-                DocumentIR.push({ type: 'semantic-analysis', data: { documentType: semanticInsight.documentType, confidence: semanticInsight.confidence, recommendations: semanticInsight.recommendations, contextualBlocks: semanticInsight.blocks.map(b => ({ index: b.index, type: b.type, context: b.context, signals: b.signals })) } });
+                html += `<div class="dossier-card" style="border-right:5px solid #0d9488;"><b style="color:#0f766e;">🧠 تحليل بنية المحتوى</b><div class="dossier-grid"><div class="dossier-item"><b>التصنيف:</b> ${typeLabels[semanticInsight.documentType.type] || 'محتوى عام'}</div><div class="dossier-item"><b>ثقة التحليل:</b> ${Math.round(semanticInsight.confidence * 100)}%</div><div class="dossier-item"><b>العناوين المكتشفة:</b> ${semanticInsight.headings}</div><div class="dossier-item"><b>عناصر القوائم:</b> ${semanticInsight.lists}</div><div class="dossier-item"><b>الفقرات المحللة:</b> ${(semanticInsight.paragraphsDetail || []).length}</div><div class="dossier-item"><b>العلاقات المنطقية:</b> ${(semanticInsight.paragraphsDetail || []).filter(p => p.relation !== "neutral").length}</div><div class="dossier-item"><b>الفقرات المرتبطة بالأقسام:</b> ${(semanticInsight.blocks || []).filter(b => b.context && b.context.sectionPath && b.context.sectionPath.length).length}</div><div class="dossier-item"><b>صفوف الجداول المكتشفة:</b> ${semanticInsight.documentStructure?.tableRows || 0}</div><div class="dossier-item"><b>الأشكال والتسميات:</b> ${semanticInsight.documentStructure?.captions || 0}</div><div class="dossier-item"><b>الأفكار والعناوين الفرعية:</b> ${semanticInsight.documentStructure?.ideaBlocks || 0}</div><div class="dossier-item"><b>مجموعات القوائم:</b> ${(semanticInsight.documentStructure?.listGroups || []).length}</div></div></div>`;
+                DocumentIR.push({ type: 'semantic-analysis', data: { documentType: semanticInsight.documentType, confidence: semanticInsight.confidence, recommendations: semanticInsight.recommendations, contextualBlocks: semanticInsight.blocks.map(b => ({ index: b.index, type: b.type, structureType: b.structureType || null, structureDetail: b.structureDetail || null, listGroupId: b.listGroupId ?? null, listLevel: b.listLevel ?? null, context: b.context, signals: b.signals })), documentStructure: semanticInsight.documentStructure } });
             }
 
             // بطاقة ملف الهوية التعاقدية الشاملة (Dossier Header)
@@ -1725,13 +1727,16 @@
                 const presupposition = CognitiveEngine.detectPresuppositions(line);
 
                 // كشف وبناء الجداول بمحاذاة العلامة العشرية
-                if (line.includes('|') || (i + 1 < lines.length && line.length < 40 && TypoEngine.isNumeric(lines[i+1]))) {
+                if (line.includes('|') || line.includes('\t') || (semanticBlock && semanticBlock.structureType === 'table-row') || (i + 1 < lines.length && line.length < 40 && TypoEngine.isNumeric(lines[i+1]))) {
                     flushList();
                     logA("Decimal-Point Aligned Table Engine");
                     let tableRows = [];
-                    if (line.includes('|')) {
-                        while (i < lines.length && lines[i].includes('|')) {
-                            let cells = lines[i].split('|').map(c => c.trim()).filter((c, idx, arr) => !(idx === 0 && c === "") && !(idx === arr.length - 1 && c === ""));
+                    if (line.includes('|') || line.includes('\t') || (semanticBlock && semanticBlock.structureType === 'table-row')) {
+                        while (i < lines.length) {
+                            const rowBlock = semanticIndex[String(lines[i] || '').trim().replace(/\\s+/g, ' ')] || null;
+                            const rowText = lines[i];
+                            if (!(rowText.includes('|') || rowText.includes('\t') || (rowBlock && rowBlock.structureType === 'table-row'))) break;
+                            let cells = rowText.includes('|') ? rowText.split('|').map(c => c.trim()).filter((c, idx, arr) => !(idx === 0 && c === "") && !(idx === arr.length - 1 && c === "")) : rowText.includes('\t') ? rowText.split(/\t+/).map(c => c.trim()).filter(Boolean) : rowText.trim().split(/\\s{3,}/).map(c => c.trim()).filter(Boolean);
                             if (cells.length > 1 && !cells.every(c => /^[\-:\s]+$/.test(c))) tableRows.push(cells);
                             i++;
                         }
@@ -1763,7 +1768,7 @@
                 }
 
                 // كشف العناوين الفرعية ($H_3$)
-                if (((line.endsWith(':') || line.endsWith('؟')) || semanticKind === 'question' || semanticKind === 'caption' || semanticKind === 'procedure') && line.length < 90) {
+                if (((line.endsWith(':') || line.endsWith('؟')) || semanticKind === 'question' || semanticKind === 'caption' || semanticKind === 'procedure' || (semanticBlock && semanticBlock.structureType === 'possible-subheading')) && line.length < 90) {
                     flushList();
                     html += `<h3>${line}</h3>`;
                     DocumentIR.push({ type: 'h3', text: line });
@@ -1771,17 +1776,20 @@
                 }
 
                 // كشف القوائم
-                const isOrd = /^(\d+|[\u0660-\u0669]+)[\.\-\)]\s+(.*)/.exec(line);
-                const isUnord = /^[\-\*•▪]\s+(.*)/.exec(line);
+                const isOrd = /^(?:([٠-٩۰-۹0-9]+(?:[.][٠-٩۰-۹0-9]+)*)|([أ-ي])|([a-zA-Z])|([ivxlcdm]+))[.)、:-]\s+(.*)/i.exec(line);
+                const isUnord = /^[\-\*•●▪◦‣⁃]\s+(.*)/.exec(line);
+                const isTask = /^(?:☐|☑|☒|✓|✔|\[\s*[xX✓]?\s*\])\s+(.*)/.exec(line);
+                const isStructuredList = semanticBlock && /^(?:task-list|lettered-list|roman-list|bullet-list|numbered-list)$/.test(semanticBlock.structureType || '');
 
-                if (isOrd) {
+                if (isOrd || (isStructuredList && /^(?:numbered-list|lettered-list|roman-list)$/.test(semanticBlock.structureType))) {
                     if (!currentList || currentList.type !== 'ol') { flushList(); currentList = { type: 'ol', items: [] }; }
-                    currentList.items.push(isOrd[2]);
+                    currentList.items.push(isOrd ? isOrd[5] : line.replace(/^\s*(?:[٠-٩۰-۹0-9]+|[أ-ي]|[a-zA-Z]|[ivxlcdm]+)[.)、:-]\s*/i, ''));
                     i++; continue;
                 }
-                if (isUnord) {
+                if (isUnord || isTask || (isStructuredList && /^(?:bullet-list|task-list)$/.test(semanticBlock.structureType))) {
                     if (!currentList || currentList.type !== 'ul') { flushList(); currentList = { type: 'ul', items: [] }; }
-                    currentList.items.push(isUnord[1]);
+                    const itemText = isTask ? '☐ ' + isTask[1] : isUnord ? isUnord[1] : line.replace(/^\s*(?:[•●▪◦‣⁃*\-]|☐|☑|☒|✓|✔)\s*/, '');
+                    currentList.items.push(itemText);
                     i++; continue;
                 }
 
