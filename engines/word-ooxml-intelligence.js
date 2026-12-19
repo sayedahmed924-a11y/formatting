@@ -25,7 +25,7 @@
    return {index:ti,rows,columns,complex:rows.some(r=>r.cells.some(c=>c.gridSpan>1||c.verticalMerge)),rowCount:rows.length};
   });
   const paragraphs=Array.from(doc.getElementsByTagNameNS(ns,"body")[0]?.children||[]).filter(n=>n.localName==="p").map(p=>({text:textOf(p),style:attr(p.getElementsByTagNameNS(ns,"pStyle")[0],"val")||"Normal"}));
-  const drawings=Array.from(doc.getElementsByTagNameNS("*","docPr")).map((n,i)=>({index:i,name:attr(n,"name"),description:attr(n,"descr"),title:attr(n,"title")}));
+  const drawings=Array.from(doc.getElementsByTagNameNS("*","docPr")).map((n,i)=>{let p=n.parentNode;while(p&&p.localName!=="inline"&&p.localName!=="anchor")p=p.parentNode;const blip=p?.getElementsByTagNameNS("*","blip")[0];return {index:i,name:attr(n,"name"),description:attr(n,"descr"),title:attr(n,"title"),relationshipId:attr(blip,"embed")||attr(blip,"link")||null};});
   return {tables,paragraphs,drawings,summary:{tables:tables.length,complexTables:tables.filter(t=>t.complex).length,mergedCells:tables.reduce((n,t)=>n+t.rows.reduce((m,r)=>m+r.cells.filter(c=>c.gridSpan>1||c.verticalMerge).length,0),0),imagesAndDrawings:drawings.length}};
  }
  async function read(file,zipLib){
@@ -39,7 +39,7 @@
   const relDoc=rels?new DOMParser().parseFromString(rels,"application/xml"):null;
   const relMap=new Map(Array.from(relDoc?.getElementsByTagNameNS("*","Relationship")||[]).map(r=>[attr(r,"Id"),attr(r,"Target")]));
   const media=Object.keys(zip.files).filter(p=>/^word\/media\//i.test(p)&&!zip.files[p].dir);
-  structure.drawings=structure.drawings.map((d,i)=>({...d,mediaTarget:relMap.get(d.name)||null}));
+  structure.drawings=structure.drawings.map(d=>({...d,mediaTarget:d.relationshipId?relMap.get(d.relationshipId)||null:null}));
   structure.mediaFiles=media;
   structure.summary.mediaFiles=media.length;
   return structure;
