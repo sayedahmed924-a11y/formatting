@@ -446,7 +446,8 @@
     const density = words ? clamp(Math.round((headingCount + (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0)) / Math.max(1, lines.length) * 100), 0, 100) : 0;
     return { lines: lines.length, words, paragraphs: counts.paragraph || 0, headings: headingCount,
       lists: (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0), notices: (counts.warning || 0) + (counts.notice || 0),
-      questions: counts.question || 0, categories: counts, blocks, paragraphsDetail, documentType, reportProfile,\n      semanticCoherence: semanticLayer.coherence, semanticEvaluated: semanticLayer.evaluated,
+      questions: counts.question || 0, categories: counts, blocks, paragraphsDetail, documentType, reportProfile,
+      semanticCoherence: semanticLayer.coherence, semanticEvaluated: semanticLayer.evaluated,
       language: /[\\u0600-\\u06FF]/.test(source) ? "ar" : "und", structureDensity: density,
       confidence: clamp(blocks.reduce((n, b) => n + b.confidence, 0) / Math.max(1, blocks.length), 0.4, 0.98) };
   }
