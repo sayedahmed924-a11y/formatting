@@ -31,6 +31,10 @@ jobs:
           node --check engines/document-structure-intelligence.js
           test -s engines/word-ooxml-intelligence.js
           node --check engines/word-ooxml-intelligence.js
+          test -s engines/word-visual-intelligence.js
+          node --check engines/word-visual-intelligence.js
+          grep -Fq "./engines/word-visual-intelligence.js" "beautiful format.html"
+          grep -Fq "WordVisualIntelligence.recognize" "beautiful format.html"
           grep -Fq "./engines/word-ooxml-intelligence.js" "beautiful format.html"
           grep -Fq "WordOOXMLIntelligence.read" "beautiful format.html"
           grep -Fq './engines/document-structure-intelligence.js' "beautiful format.html"
@@ -57,10 +61,17 @@ jobs:
           mkdir -p vendor
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js' -o vendor/mammoth.browser.min.js
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js' -o vendor/jszip.min.js
+          curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js' -o vendor/tesseract.min.js
+          mkdir -p vendor/tesseract vendor/tessdata
+          curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js' -o vendor/tesseract/worker.min.js
+          curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js' -o vendor/tesseract-core-simd-lstm.wasm.js
+          curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm' -o vendor/tesseract-core-simd-lstm.wasm
+          curl -fL --retry 3 'https://tessdata.projectnaptha.com/4.0.0/ara.traineddata.gz' -o vendor/tessdata/ara.traineddata.gz
+          curl -fL --retry 3 'https://tessdata.projectnaptha.com/4.0.0/eng.traineddata.gz' -o vendor/tessdata/eng.traineddata.gz
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js' -o vendor/docx.umd.min.js
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js' -o vendor/ort.min.js
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort-wasm-simd-threaded.wasm' -o vendor/ort-wasm-simd-threaded.wasm
-          for f in vendor/mammoth.browser.min.js vendor/jszip.min.js vendor/docx.umd.min.js vendor/ort.min.js vendor/ort-wasm-simd-threaded.wasm; do
+          for f in vendor/mammoth.browser.min.js vendor/jszip.min.js vendor/tesseract.min.js vendor/tesseract/worker.min.js vendor/tesseract-core-simd-lstm.wasm.js vendor/tesseract-core-simd-lstm.wasm vendor/tessdata/ara.traineddata.gz vendor/tessdata/eng.traineddata.gz vendor/docx.umd.min.js vendor/ort.min.js vendor/ort-wasm-simd-threaded.wasm; do
             test -s "$f"
             test "$(wc -c < "$f")" -gt 1000
           done
