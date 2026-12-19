@@ -270,7 +270,7 @@
   // It complements the supervised neural ensemble without changing or generating source text.
   const semanticStopWords = new Set(["من","في","على","إلى","عن","أن","إن","هو","هي","هذا","هذه","ذلك","تلك","تم","مع","و","أو","ثم","كما","قد","لا","ما","كل","بعد","قبل","بين","حتى","كان","تكون","يكون"]);
   function semanticVector(value) {
-    const tokens = normalize(value).toLowerCase().match(/[\\u0600-\\u06FFa-z0-9]+/g) || [];
+    const tokens = normalize(value).toLowerCase().match(/[\u0600-\u06FFa-z0-9]+/g) || [];
     const vector = new Array(64).fill(0);
     const useful = tokens.filter(token => token.length > 1 && !semanticStopWords.has(token));
     useful.forEach(token => {
