@@ -162,6 +162,40 @@
     f[30] = /%|٪|جنيه|ريال/.test(t) ? 1 : 0; f[31] = /توقيع|يعتمد|مدير/.test(t) ? 1 : 0;
     return f;
   }
+  // Curated Arabic starter corpus: supervised examples for the offline formatter classifier.
+  // User corrections are merged with these examples and receive additional weight through repetition.
+  const BUILTIN_TRAINING = [
+    ["الباب الأول: الإطار العام للدراسة","heading"],["الفصل الثاني: الإجراءات التنفيذية","heading"],["المبحث الثالث: النتائج والتوصيات","heading"],
+    ["يهدف هذا التقرير إلى توضيح الإجراءات الإدارية المتبعة","objective"],["الغرض من هذه الدراسة قياس مستوى الأداء","objective"],["تهدف الخطة إلى تحسين جودة الخدمات","objective"],
+    ["يقصد بالمصطلح مجموعة القواعد المنظمة للعمل","definition"],["التعريف الإجرائي هو وصف قابل للقياس","definition"],["تعرف الجودة بأنها مطابقة النتائج للمعايير","definition"],
+    ["تتناول هذه الفقرة الموضوع بصورة عامة وتشرح خلفيته","paragraph"],["وتشير البيانات إلى وجود عدة عوامل مؤثرة في النتائج","paragraph"],["كما يتضح من العرض السابق ارتباط هذه العناصر ببعضها","paragraph"],
+    ["أولاً: استلام الطلب ومراجعة المستندات","numbered-list"],["٢- اعتماد البيانات من الموظف المختص","numbered-list"],["3) إرسال النتيجة إلى الإدارة المعنية","numbered-list"],
+    ["• مراجعة الطلبات المقدمة","bullet-list"],["▪ إرفاق المستندات المطلوبة","bullet-list"],["◦ متابعة حالة المعاملة","bullet-list"],
+    ["تنبيه: يجب التأكد من صحة البيانات قبل الاعتماد","warning"],["تحذير: يمنع تعديل السجل بعد إغلاق الدورة","warning"],["ملاحظة هامة: يرجى الاحتفاظ بنسخة من المستند","warning"],
+    ["تتمثل الإجراءات في استلام الطلب ثم فحصه واعتماده","procedure"],["آلية التنفيذ تبدأ بمراجعة البيانات ثم تسجيل القرار","procedure"],["خطوات العمل هي الفحص والتدقيق ثم إصدار النتيجة","procedure"],
+    ["نخلص مما سبق إلى أن النظام حقق أهدافه الأساسية","conclusion"],["وفي الختام تؤكد النتائج أهمية تطوير الإجراءات","conclusion"],["الخلاصة أن البيانات تحتاج إلى مراجعة دورية","conclusion"],
+    ["نوصي بتحديث قاعدة البيانات بصورة منتظمة","recommendation"],["يوصى بتوحيد نماذج العمل بين الإدارات","recommendation"],["ينبغي مراجعة التقارير قبل اعتمادها","recommendation"],
+    ["هل تم استكمال جميع المستندات المطلوبة؟","question"],["ما أسباب انخفاض نسبة الإنجاز؟","question"],["متى يتم إعلان النتيجة النهائية؟","question"],
+    ["المراجع والمصادر","reference"],["المصدر: التقرير السنوي للكلية","reference"],["قائمة المراجع العلمية والإدارية","reference"],
+    ["يعتمد، عميد الكلية","signature"],["التوقيع: مدير الإدارة المختصة","signature"],["رئيس القسم: الاسم والتوقيع","signature"],
+    ["انخفضت النتيجة بسبب تأخر استكمال البيانات","causal"],["يرجع ذلك إلى زيادة عدد الطلبات","causal"],["نتج عن المراجعة تصحيح بعض السجلات","causal"],
+    ["إذا استوفى الطالب الشروط يتم اعتماد الطلب","condition"],["في حال عدم اكتمال المستندات يعاد الطلب","condition"],["يشترط لقبول الطلب تقديم أصل المستند","condition"],
+    ["يجب على الموظف مراجعة البيانات قبل الحفظ","obligation"],["يلتزم مقدم الطلب بصحة المعلومات المقدمة","obligation"],["يتعين اعتماد القرار من السلطة المختصة","obligation"],
+    ["وفقاً للائحة المعتمدة في العام الجامعي الحالي","evidence"],["استناداً إلى محضر مجلس الكلية","evidence"],["تشير النتائج المسجلة إلى تحسن الأداء","evidence"],
+    ["مثال: تقديم طلب استخراج بيان حالة","example"],["على سبيل المثال يمكن استخدام النموذج الإلكتروني","example"],["ومن أمثلة ذلك مراجعة ملفات الطلاب","example"],
+    ["بالمقارنة مع العام السابق ارتفعت نسبة النجاح","comparison"],["في المقابل انخفضت مدة تنفيذ المعاملة","comparison"],["بينما زادت الطلبات تراجع متوسط زمن الإنجاز","comparison"],
+    ["وبالتالي يتم اعتماد النتيجة بعد المراجعة","result"],["لذلك ترتب على القرار تحديث حالة الطالب","result"],["ومن ثم أصبحت الإجراءات أكثر وضوحاً","result"],
+    ["يرجى إرسال المستندات إلى الإدارة المختصة","action"],["على الإدارة اتخاذ اللازم نحو تنفيذ القرار","action"],["يتم اتخاذ إجراءات التصحيح فور اكتشاف الخطأ","action"],
+    ["١٢٥٠","numeric"],["2026/2027","numeric"],["35%","numeric"],
+    ["شكل (1): الهيكل التنظيمي للإدارة","caption"],["جدول رقم ٢: بيان أعداد الطلاب","caption"],["رسم بياني يوضح تطور النتائج","caption"]
+  ];
+  function getTrainingCorpus(userSamples) {
+    const curated = BUILTIN_TRAINING.map(([key, preferredType]) => ({ key, preferredType, source: "builtin" }));
+    const corrections = (userSamples || []).filter(x => neuralLabels.includes(x.preferredType))
+      .map(x => ({ key: x.key, preferredType: x.preferredType, source: "user" }));
+    // Give explicit user corrections three training presentations to prioritize personal feedback.
+    return curated.concat(corrections.flatMap(x => [x, x, x]));
+  }
   function neuralRandom(seed) {
     let x = seed >>> 0;
     return () => { x = (1664525 * x + 1013904223) >>> 0; return (x / 4294967296 - 0.5) * 0.18; };
@@ -197,16 +231,16 @@
   let neuralCache = null;
   function getNeuralState() {
     if (neuralCache) return neuralCache;
-    const data=readLearning(), samples=(data.corrections||[]).filter(x=>neuralLabels.includes(x.preferredType));
-    const labels=[...new Set(samples.map(x=>x.preferredType))];
-    if(samples.length<4||labels.length<2) return (neuralCache={ready:false,samples:samples.length,labels:labels.length,reason:"تحتاج الشبكة إلى 4 تصحيحات على الأقل موزعة على فئتين."});
+    const data=readLearning(), corrections=(data.corrections||[]).filter(x=>neuralLabels.includes(x.preferredType));
+    const samples=getTrainingCorpus(corrections);
+    const labels=neuralLabels.slice();
     const signature=samples.map(x=>x.key+"::"+x.preferredType).join("|");
     let model=readNeuralModel();
-    if(!model||!Array.isArray(model)||model.signature!==signature||model.labels.join("|")!==labels.join("|")) {
-      model=[0,1,2].map(seed=>{ const m=trainNeuralModel(samples,labels,100,seed*7919); m.labels=labels; m.sampleCount=samples.length; m.signature=signature; return m; });
+    if(!Array.isArray(model)||!model.length||model[0].signature!==signature||model[0].labels.join("|")!==labels.join("|")) {
+      model=[0,1,2].map(seed=>{ const m=trainNeuralModel(samples,labels,70,seed*7919); m.labels=labels; m.sampleCount=samples.length; m.userCorrections=corrections.length; m.signature=signature; return m; });
       try { root.localStorage.setItem(NEURAL_KEY,JSON.stringify(model)); } catch (_) {}
     }
-    return (neuralCache={ready:true,samples:samples.length,labels:labels.length,model});
+    return (neuralCache={ready:true,samples:samples.length,labels:labels.length,userCorrections:corrections.length,model});
   }
   function neuralPredict(text) {
     const state=getNeuralState();
@@ -215,7 +249,7 @@
     const passes=models.map(model=>neuralForward(model,neuralFeatures(text)).probs);
     const probs=passes[0].map((_,i)=>passes.reduce((sum,p)=>sum+p[i],0)/passes.length);
     const best=probs.indexOf(Math.max(...probs));
-    return {ready:true,type:state.model[0].labels[best],confidence:probs[best],ensembleSize:models.length};
+    return {ready:true,type:state.model[0].labels[best],confidence:probs[best],ensembleSize:models.length,trainingSamples:state.samples,userCorrections:state.userCorrections||0};
   }
   // Document-level contextual reasoning: interpret each block using its neighbors and section structure.
   function contextualizeBlocks(lines, blocks) {
@@ -388,7 +422,7 @@
     }
   }
   root.OfflineIntelligence = {
-    version: "1.6.0",
+    version: "1.7.0",
     model: null,
     analyze,
     inferLayout,
@@ -396,7 +430,7 @@
     semanticType,
     neuralFeatures,
     neuralPredict,
-    getNeuralStatus() { const n=getNeuralState(); return {ready:n.ready,samples:n.samples,classes:n.labels,reason:n.reason||null}; },
+    getNeuralStatus() { const n=getNeuralState(); return {ready:n.ready,samples:n.samples,classes:n.labels,userCorrections:n.userCorrections||0,ensembleSize:n.ready&&Array.isArray(n.model)?n.model.length:0,trainedOn:"built-in Arabic examples + local user corrections",reason:n.reason||null}; },
     rememberCorrection,
     loadOnnxModel,
     getLearningStats() { const d = readLearning(); return { corrections: d.corrections.length, neural: (() => { const n = getNeuralState(); return { ready: n.ready, samples: n.samples, classes: n.labels }; })() }; },
