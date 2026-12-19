@@ -102,9 +102,9 @@
     const t = normalize(text);
     const numbered = t.match(/^([0-9٠-٩۰-۹]+(?:[.、-][0-9٠-٩۰-۹]+)*)/);
     if (numbered) return Math.min(4, numbered[1].split(/[.、-]/).length);
-    if (/^(?:الباب|الجزء)\b/.test(t)) return 1;
-    if (/^(?:الفصل|القسم|المبحث)\b/.test(t)) return 2;
-    if (/^(?:المطلب|الفرع|المحور)\b/.test(t)) return 3;
+    if (/^(?:الباب|الجزء)(?:\s|$)/.test(t)) return 1;
+    if (/^(?:الفصل|القسم|المبحث)(?:\s|$)/.test(t)) return 2;
+    if (/^(?:المطلب|الفرع|المحور)(?:\s|$)/.test(t)) return 3;
     return 2;
   }
   function analyzeParagraphs(lines, blocks) {
