@@ -225,14 +225,13 @@
       const text = normalize(lines[index]);
       const previous = blocks[index - 1] || null;
       const next = blocks[index + 1] || null;
-      const prevText = normalize(lines[index - 1] || "");
       const nextText = normalize(lines[index + 1] || "");
       let contextualType = block.type;
       let contextualConfidence = block.confidence;
       const signals = (block.signals || []).slice();
       const shortStandalone = text.length > 2 && text.length <= 85 && !/[.!؟؛،]$/.test(text);
       const hasFollowingBody = !!nextText && nextText.length >= 90 && next.type !== "heading";
-      const explicitHeading = /^(?:الباب|الفصل|القسم|المبحث|المطلب|الفرع|المحور|المادة|تمهيد|مقدمة|خاتمة|النتائج|التوصيات)\\b/.test(text);
+      const explicitHeading = /^(?:الباب|الفصل|القسم|المبحث|المطلب|الفرع|المحور|المادة|تمهيد|مقدمة|خاتمة|النتائج|التوصيات)\b/.test(text);
       if (text && (explicitHeading || (shortStandalone && hasFollowingBody && (!previous || previous.type === "empty" || previous.type === "paragraph" || previous.type === "heading")))) {
         if (!block.neuralUsed || block.neuralConfidence < 0.82 || explicitHeading) {
           contextualType = "heading";
@@ -248,7 +247,7 @@
         activeList = null;
       }
       const numbered = /^(?:[٠-٩۰-۹0-9]+)[.)、-]/.test(text);
-      const bullet = /^[•▪◦*-]\\s*/.test(text);
+      const bullet = /^[•▪◦*-]\s*/.test(text);
       if (numbered || bullet) {
         const kind = numbered ? "numbered-list" : "bullet-list";
         if (activeList && activeList.kind === kind) activeList.count++;
@@ -268,7 +267,7 @@
     });
   }
   function analyze(source) {
-    const lines = String(source || "").split(/\\r?\\n/);
+    const lines = String(source || "").split(/\r?\n/);
     let blocks = lines.map((line, index) => {
       const semantic = semanticType(line, index, lines);
       const neural = neuralPredict(line);
@@ -282,7 +281,7 @@
     blocks.forEach(block => { counts[block.type] = (counts[block.type] || 0) + 1; });
     const paragraphsDetail = analyzeParagraphs(lines, blocks);
     const documentType = detectDocumentType(source);
-    const words = String(source || "").trim().split(/\\s+/).filter(Boolean).length;
+    const words = String(source || "").trim().split(/\s+/).filter(Boolean).length;
     const headingCount = (counts.heading || 0) + (counts.title || 0);
     const density = words ? clamp(Math.round((headingCount + (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0)) / Math.max(1, lines.length) * 100), 0, 100) : 0;
     return { lines: lines.length, words, paragraphs: counts.paragraph || 0, headings: headingCount,
