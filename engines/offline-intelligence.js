@@ -126,16 +126,104 @@
         wordCount: text.split(/\s+/).filter(Boolean).length };
     });
   }
+  // Tiny trainable neural classifier: trained only from the user's local corrections.
+  const NEURAL_KEY = "formatting.offline.neural.v1";
+  const neuralLabels = ["heading","paragraph","definition","objective","procedure","warning","conclusion","recommendation","question","reference","signature","causal","condition","obligation","evidence","example","comparison","result","action","numbered-list","bullet-list","numeric","caption"];
+  function neuralFeatures(value) {
+    const t = normalize(value).toLowerCase();
+    const f = new Array(32).fill(0);
+    const tokens = t.split(/\s+/).filter(Boolean);
+    f[0] = Math.min(t.length / 500, 1); f[1] = Math.min(tokens.length / 80, 1);
+    f[2] = /[؟?]/.test(t) ? 1 : 0; f[3] = /[:：]$/.test(t) ? 1 : 0;
+    f[4] = /[٠-٩0-9]/.test(t) ? 1 : 0; f[5] = /[•▪◦]/.test(t) ? 1 : 0;
+    f[6] = /^(?:الباب|الفصل|القسم|المبحث|المطلب|المادة)/.test(t) ? 1 : 0;
+    f[7] = /^(?:تعريف|يقصد|يعرف)/.test(t) ? 1 : 0;
+    f[8] = /^(?:الهدف|تهدف|الغرض)/.test(t) ? 1 : 0;
+    f[9] = /^(?:خطوات|إجراءات|آلية)/.test(t) ? 1 : 0;
+    f[10] = /^(?:تنبيه|تحذير|ملاحظة|هام)/.test(t) ? 1 : 0;
+    f[11] = /^(?:الخلاصة|ختاماً|نخلص)/.test(t) ? 1 : 0;
+    f[12] = /^(?:التوصيات|يوصى|نوصي|ينبغي)/.test(t) ? 1 : 0;
+    f[13] = /^(?:المراجع|المصادر)/.test(t) ? 1 : 0;
+    f[14] = /^(?:لأن|بسبب|نتيجة)/.test(t) ? 1 : 0;
+    f[15] = /^(?:إذا|في حال|بشرط)/.test(t) ? 1 : 0;
+    f[16] = /^(?:يجب|يلتزم|يتعين)/.test(t) ? 1 : 0;
+    f[17] = /^(?:وفقاً|استناداً|يتضح)/.test(t) ? 1 : 0;
+    f[18] = /^(?:مثال|على سبيل المثال)/.test(t) ? 1 : 0;
+    f[19] = /^(?:بالمقارنة|في المقابل|بينما)/.test(t) ? 1 : 0;
+    f[20] = /^(?:وبالتالي|لذلك|ومن ثم)/.test(t) ? 1 : 0;
+    f[21] = /^(?:يرجى|على الإدارة|يتم اتخاذ)/.test(t) ? 1 : 0;
+    f[22] = /^(?:[٠-٩0-9]+[.)、-])/.test(t) ? 1 : 0;
+    f[23] = /^[•▪◦*-]/.test(t) ? 1 : 0;
+    f[24] = /جدول|شكل|رسم بياني/.test(t) ? 1 : 0;
+    f[25] = /[\u0600-\u06FF]/.test(t) ? 1 : 0;
+    f[26] = /[.!؟]{2,}/.test(t) ? 1 : 0;
+    f[27] = tokens.length ? Math.min(tokens.filter(x => x.length > 8).length / tokens.length, 1) : 0;
+    f[28] = /،/.test(t) ? 1 : 0; f[29] = /؛/.test(t) ? 1 : 0;
+    f[30] = /%|٪|جنيه|ريال/.test(t) ? 1 : 0; f[31] = /توقيع|يعتمد|مدير/.test(t) ? 1 : 0;
+    return f;
+  }
+  function neuralRandom(seed) {
+    let x = seed >>> 0;
+    return () => { x = (1664525 * x + 1013904223) >>> 0; return (x / 4294967296 - 0.5) * 0.18; };
+  }
+  function createNeuralModel(inputSize, hiddenSize, outputSize) {
+    const rand = neuralRandom(73129 + outputSize * 17);
+    return { inputSize, hiddenSize, outputSize,
+      w1: Array.from({length:hiddenSize},()=>Array.from({length:inputSize},rand)), b1:Array(hiddenSize).fill(0),
+      w2: Array.from({length:outputSize},()=>Array.from({length:hiddenSize},rand)), b2:Array(outputSize).fill(0) };
+  }
+  const sigmoid = x => 1 / (1 + Math.exp(-clamp(x, -30, 30)));
+  function neuralForward(model, x) {
+    const hidden = model.w1.map((row,i)=>sigmoid(row.reduce((sum,w,j)=>sum+w*x[j],model.b1[i])));
+    const logits = model.w2.map((row,i)=>row.reduce((sum,w,j)=>sum+w*hidden[j],model.b2[i]));
+    const max = Math.max(...logits), exps = logits.map(v=>Math.exp(v-max)), total=exps.reduce((a,b)=>a+b,0);
+    return { hidden, probs: exps.map(v=>v/total) };
+  }
+  function trainNeuralModel(samples, labels, epochs) {
+    const model = createNeuralModel(32, 20, labels.length), rate = 0.12;
+    for (let epoch=0; epoch<epochs; epoch++) for (const sample of samples) {
+      const x=neuralFeatures(sample.key), target=labels.indexOf(sample.preferredType);
+      if(target<0) continue;
+      const pass=neuralForward(model,x), delta2=pass.probs.map((p,i)=>p-(i===target?1:0));
+      const delta1=model.b1.map((_,j)=>pass.hidden[j]*(1-pass.hidden[j])*model.w2.reduce((sum,row,i)=>sum+row[j]*delta2[i],0));
+      for(let i=0;i<labels.length;i++){ for(let j=0;j<20;j++) model.w2[i][j]-=rate*delta2[i]*pass.hidden[j]; model.b2[i]-=rate*delta2[i]; }
+      for(let j=0;j<20;j++){ for(let k=0;k<32;k++) model.w1[j][k]-=rate*delta1[j]*x[k]; model.b1[j]-=rate*delta1[j]; }
+    }
+    return model;
+  }
+  function readNeuralModel() {
+    try { return JSON.parse(root.localStorage.getItem(NEURAL_KEY)||"null"); } catch (_) { return null; }
+  }
+  function getNeuralState() {
+    const data=readLearning(), samples=(data.corrections||[]).filter(x=>neuralLabels.includes(x.preferredType));
+    const labels=[...new Set(samples.map(x=>x.preferredType))];
+    if(samples.length<4||labels.length<2) return {ready:false,samples:samples.length,labels:labels.length,reason:"تحتاج الشبكة إلى 4 تصحيحات على الأقل موزعة على فئتين."};
+    let model=readNeuralModel();
+    if(!model||model.sampleCount!==samples.length||model.labels.join("|")!==labels.join("|")) {
+      model=trainNeuralModel(samples,labels,100); model.labels=labels; model.sampleCount=samples.length;
+      try { root.localStorage.setItem(NEURAL_KEY,JSON.stringify(model)); } catch (_) {}
+    }
+    return {ready:true,samples:samples.length,labels:labels.length,model};
+  }
+  function neuralPredict(text) {
+    const state=getNeuralState();
+    if(!state.ready) return {ready:false};
+    const pass=neuralForward(state.model,neuralFeatures(text));
+    const best=pass.probs.indexOf(Math.max(...pass.probs));
+    return {ready:true,type:state.model.labels[best],confidence:pass.probs[best]};
+  }
   function analyze(source) {
     const lines = String(source || "").split(/\r?\n/);
     const counts = Object.create(null);
     const blocks = lines.map((line, index) => {
       const semantic = semanticType(line, index, lines);
+      const neural = neuralPredict(line);
       const basic = classifyLine(line);
-      const type = semantic.confidence >= 0.72 ? semantic.type : basic;
+      const type = neural.ready && neural.confidence >= 0.72 ? neural.type : (semantic.confidence >= 0.72 ? semantic.type : basic);
       counts[type] = (counts[type] || 0) + 1;
       return { index, text: line, type, confidence: semantic.confidence, signals: semantic.signals };
     });
+    const paragraphsDetail = analyzeParagraphs(lines, blocks);
     const documentType = detectDocumentType(source);
     const words = String(source || "").trim().split(/\s+/).filter(Boolean).length;
     const headingCount = (counts.heading || 0) + (counts.title || 0);
@@ -191,15 +279,18 @@
     }
   }
   root.OfflineIntelligence = {
-    version: "1.2.0",
+    version: "1.3.0",
     model: null,
     analyze,
     inferLayout,
     classifyLine,
     semanticType,
+    neuralFeatures,
+    neuralPredict,
+    getNeuralStatus() { const n=getNeuralState(); return {ready:n.ready,samples:n.samples,classes:n.labels,reason:n.reason||null}; },
     rememberCorrection,
     loadOnnxModel,
-    getLearningStats() { const d = readLearning(); return { corrections: d.corrections.length }; },
+    getLearningStats() { const d = readLearning(); return { corrections: d.corrections.length, neural: (() => { const n = getNeuralState(); return { ready: n.ready, samples: n.samples, classes: n.labels }; })() }; },
     getRuntimeStatus() {
       return { offlineEngine: true, onnxRuntime: !!(root.ort && root.ort.InferenceSession), generativeModel: !!this.model };
     }
