@@ -1755,7 +1755,7 @@
                 }
 
                 // كشف العناوين الفرعية ($H_3$)
-                if (((line.endsWith(':') || line.endsWith('؟')) || semanticKind === 'question' || semanticKind === 'caption') && line.length < 90) {
+                if (((line.endsWith(':') || line.endsWith('؟')) || semanticKind === 'question' || semanticKind === 'caption' || semanticKind === 'procedure') && line.length < 90) {
                     flushList();
                     html += `<h3>${line}</h3>`;
                     DocumentIR.push({ type: 'h3', text: line });
@@ -1784,10 +1784,14 @@
 
                 const speechAct = CognitiveEngine.classifySpeechAct(line);
 
-                if (semanticKind === 'warning' || semanticKind === 'recommendation') {
-                    const isWarning = semanticKind === 'warning';
-                    html += `<div class="callout-box ${isWarning ? 'callout-alert' : 'callout-exec'}"><b>${isWarning ? '⚠️ تنبيه مهم:' : '💡 توصية:'}</b> ${styledLine}</div>`;
-                    DocumentIR.push({ type: isWarning ? 'semantic-warning' : 'semantic-recommendation', text: line, confidence: semanticBlock.confidence });
+                if (semanticKind === 'definition') {
+                    html += `<div class="definition-card"><b>📖 تعريف دلالي:</b> ${styledLine}</div>`;
+                    DocumentIR.push({ type: 'semantic-definition', text: line, confidence: semanticBlock.confidence });
+                } else if (semanticKind === 'warning' || semanticKind === 'recommendation' || semanticKind === 'objective' || semanticKind === 'conclusion') {
+                    const semanticLabels = { warning: '⚠️ تنبيه مهم', recommendation: '💡 توصية', objective: '🎯 هدف', conclusion: '✓ خلاصة' };
+                    const semanticClass = semanticKind === 'warning' ? 'callout-alert' : 'callout-exec';
+                    html += `<div class="callout-box ${semanticClass}"><b>${semanticLabels[semanticKind]}:</b> ${styledLine}</div>`;
+                    DocumentIR.push({ type: 'semantic-' + semanticKind, text: line, confidence: semanticBlock.confidence });
                 } else if (speechAct.act === 'DIRECTIVE_ALERT') {
                     html += `<div class="callout-box callout-alert">${priorityHtml}<b>⚠️ ${speechAct.label}:</b> ${styledLine}</div>`;
                     DocumentIR.push({ type: 'alert', text: line });
