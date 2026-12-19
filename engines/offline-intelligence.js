@@ -217,29 +217,79 @@
     const best=probs.indexOf(Math.max(...probs));
     return {ready:true,type:state.model[0].labels[best],confidence:probs[best],ensembleSize:models.length};
   }
+  // Document-level contextual reasoning: interpret each block using its neighbors and section structure.
+  function contextualizeBlocks(lines, blocks) {
+    const headingStack = [];
+    let activeList = null;
+    return blocks.map((block, index) => {
+      const text = normalize(lines[index]);
+      const previous = blocks[index - 1] || null;
+      const next = blocks[index + 1] || null;
+      const prevText = normalize(lines[index - 1] || "");
+      const nextText = normalize(lines[index + 1] || "");
+      let contextualType = block.type;
+      let contextualConfidence = block.confidence;
+      const signals = (block.signals || []).slice();
+      const shortStandalone = text.length > 2 && text.length <= 85 && !/[.!؟؛،]$/.test(text);
+      const hasFollowingBody = !!nextText && nextText.length >= 90 && next.type !== "heading";
+      const explicitHeading = /^(?:الباب|الفصل|القسم|المبحث|المطلب|الفرع|المحور|المادة|تمهيد|مقدمة|خاتمة|النتائج|التوصيات)\\b/.test(text);
+      if (text && (explicitHeading || (shortStandalone && hasFollowingBody && (!previous || previous.type === "empty" || previous.type === "paragraph" || previous.type === "heading")))) {
+        if (!block.neuralUsed || block.neuralConfidence < 0.82 || explicitHeading) {
+          contextualType = "heading";
+          contextualConfidence = explicitHeading ? 0.97 : Math.max(contextualConfidence, 0.79);
+          signals.push(explicitHeading ? "document-structure-keyword" : "heading-supported-by-following-paragraph");
+        }
+      }
+      if (contextualType === "heading") {
+        const level = detectHeadingLevel(text);
+        headingStack.length = Math.max(0, level - 1);
+        headingStack[level - 1] = text;
+        headingStack.length = level;
+        activeList = null;
+      }
+      const numbered = /^(?:[٠-٩۰-۹0-9]+)[.)、-]/.test(text);
+      const bullet = /^[•▪◦*-]\\s*/.test(text);
+      if (numbered || bullet) {
+        const kind = numbered ? "numbered-list" : "bullet-list";
+        if (activeList && activeList.kind === kind) activeList.count++;
+        else activeList = { kind, count: 1, start: index };
+        contextualType = kind;
+        signals.push("neighboring-list-sequence");
+      } else if (text && contextualType !== "heading" && contextualType !== "empty" && activeList && !shortStandalone) {
+        // A wrapped line may belong to the preceding list item; keep it as prose, but record the relation.
+        signals.push("list-context-continuation");
+      } else if (text && contextualType !== "empty" && contextualType !== "heading" && !numbered && !bullet) {
+        activeList = null;
+      }
+      const path = headingStack.filter(Boolean);
+      return { ...block, type: contextualType, confidence: contextualConfidence,
+        contextualType, contextualConfidence, context: { previousType: previous ? previous.type : null,
+          nextType: next ? next.type : null, sectionPath: path, listGroup: activeList ? activeList.start : null }, signals };
+    });
+  }
   function analyze(source) {
-    const lines = String(source || "").split(/\r?\n/);
-    const counts = Object.create(null);
-    const blocks = lines.map((line, index) => {
+    const lines = String(source || "").split(/\\r?\\n/);
+    let blocks = lines.map((line, index) => {
       const semantic = semanticType(line, index, lines);
       const neural = neuralPredict(line);
       const basic = classifyLine(line);
       const type = neural.ready && neural.confidence >= 0.72 ? neural.type : (semantic.confidence >= 0.72 ? semantic.type : basic);
-      counts[type] = (counts[type] || 0) + 1;
-      return { index, text: line, type, confidence: neural.ready && neural.confidence >= 0.72 ? neural.confidence : semantic.confidence, neuralConfidence: neural.ready ? neural.confidence : null, neuralUsed: !!(neural.ready && neural.confidence >= 0.72), signals: semantic.signals };
+      return { index, text: line, type, confidence: neural.ready && neural.confidence >= 0.72 ? neural.confidence : semantic.confidence,
+        neuralConfidence: neural.ready ? neural.confidence : null, neuralUsed: !!(neural.ready && neural.confidence >= 0.72), signals: semantic.signals };
     });
+    blocks = contextualizeBlocks(lines, blocks);
+    const counts = Object.create(null);
+    blocks.forEach(block => { counts[block.type] = (counts[block.type] || 0) + 1; });
     const paragraphsDetail = analyzeParagraphs(lines, blocks);
     const documentType = detectDocumentType(source);
-    const words = String(source || "").trim().split(/\s+/).filter(Boolean).length;
+    const words = String(source || "").trim().split(/\\s+/).filter(Boolean).length;
     const headingCount = (counts.heading || 0) + (counts.title || 0);
     const density = words ? clamp(Math.round((headingCount + (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0)) / Math.max(1, lines.length) * 100), 0, 100) : 0;
-    return {
-      lines: lines.length, words, paragraphs: counts.paragraph || 0, headings: headingCount,
+    return { lines: lines.length, words, paragraphs: counts.paragraph || 0, headings: headingCount,
       lists: (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0), notices: (counts.warning || 0) + (counts.notice || 0),
       questions: counts.question || 0, categories: counts, blocks, paragraphsDetail, documentType,
-      language: /[\u0600-\u06FF]/.test(source) ? "ar" : "und", structureDensity: density,
-      confidence: clamp(blocks.reduce((n, b) => n + b.confidence, 0) / Math.max(1, blocks.length), 0.4, 0.98)
-    };
+      language: /[\\u0600-\\u06FF]/.test(source) ? "ar" : "und", structureDensity: density,
+      confidence: clamp(blocks.reduce((n, b) => n + b.confidence, 0) / Math.max(1, blocks.length), 0.4, 0.98) };
   }
   function inferLayout(source) {
     const result = analyze(source);
