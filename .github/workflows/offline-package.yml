@@ -29,6 +29,10 @@ jobs:
           node --check engines/offline-intelligence.js
           test -s engines/document-structure-intelligence.js
           node --check engines/document-structure-intelligence.js
+          test -s engines/word-ooxml-intelligence.js
+          node --check engines/word-ooxml-intelligence.js
+          grep -Fq "./engines/word-ooxml-intelligence.js" "beautiful format.html"
+          grep -Fq "WordOOXMLIntelligence.read" "beautiful format.html"
           grep -Fq './engines/document-structure-intelligence.js' "beautiful format.html"
           grep -Fq "BUILTIN_TRAINING" engines/offline-intelligence.js
           grep -Fq 'version: "2.0.0"' engines/offline-intelligence.js
@@ -52,10 +56,11 @@ jobs:
           set -euo pipefail
           mkdir -p vendor
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js' -o vendor/mammoth.browser.min.js
+          curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js' -o vendor/jszip.min.js
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js' -o vendor/docx.umd.min.js
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js' -o vendor/ort.min.js
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort-wasm-simd-threaded.wasm' -o vendor/ort-wasm-simd-threaded.wasm
-          for f in vendor/mammoth.browser.min.js vendor/docx.umd.min.js vendor/ort.min.js vendor/ort-wasm-simd-threaded.wasm; do
+          for f in vendor/mammoth.browser.min.js vendor/jszip.min.js vendor/docx.umd.min.js vendor/ort.min.js vendor/ort-wasm-simd-threaded.wasm; do
             test -s "$f"
             test "$(wc -c < "$f")" -gt 1000
           done
