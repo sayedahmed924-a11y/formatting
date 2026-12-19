@@ -53,6 +53,7 @@ jobs:
           grep -Fq './engines/offline-intelligence.js' "beautiful format.html"
           grep -Eq 'OfflineIntelligence\.(analyze|inferLayout)\(raw\)' "beautiful format.html"
           grep -Fq 'models/arabic-format.onnx' engines/offline-intelligence.js
+          node -e 'globalThis.window=globalThis; require("./engines/word-visual-intelligence.js"); const x=globalThis.WordVisualIntelligence.chartSignals("Chart Revenue 2025 100 200 300 400"); if(x.kind!=="chart-or-graph" || x.numericTokens<4) process.exit(1); console.log("Offline visual OCR signal smoke test passed.");'
           echo "Offline HTML integration checks passed."
       - name: Download browser libraries
         shell: bash
