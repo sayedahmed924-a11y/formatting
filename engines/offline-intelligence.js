@@ -33,7 +33,15 @@
     { type: "recommendation", re: /^(?:التوصيات|يوصى بـ|نوصي بـ|من الأفضل|ينبغي)(?:\s|$|[:：])/i, weight: 0.84 },
     { type: "question", re: /^(?:سؤال|السؤال|س\s*[:：]|لماذا|كيف|ما هو|ما هي)(?:\s|$|[:：])/i, weight: 0.86 },
     { type: "reference", re: /^(?:المراجع|المصادر|المصدر|References|Sources)\s*[:：]?$/i, weight: 0.96 },
-    { type: "signature", re: /^(?:وتفضلوا بقبول|مع خالص التحية|التوقيع|الاسم\s*[:：]|يعتمد|رئيس القسم|مدير)(?:\s|$|[:：])/i, weight: 0.8 }
+    { type: "signature", re: /^(?:وتفضلوا بقبول|مع خالص التحية|التوقيع|الاسم\s*[:：]|يعتمد|رئيس القسم|مدير)(?:\s|$|[:：])/i, weight: 0.8 },
+    { type: "causal", re: /^(?:لأن|بسبب|نتيجة ل|نظراً ل|حيث إن|مما يؤدي إلى|يرجع ذلك إلى)(?:\s|$|[:：])/i, weight: 0.86 },
+    { type: "condition", re: /^(?:إذا|في حال|بشرط|شريطة أن|ما لم|على أن)(?:\s|$|[:：])/i, weight: 0.84 },
+    { type: "obligation", re: /^(?:يجب على|يلتزم|يتعين على|يتوجب على|من الواجب)(?:\s|$|[:：])/i, weight: 0.88 },
+    { type: "evidence", re: /^(?:الدليل على|يتضح من|تشير البيانات|وفقاً للبيانات|استناداً إلى|بالرجوع إلى)(?:\s|$|[:：])/i, weight: 0.83 },
+    { type: "example", re: /^(?:مثال|على سبيل المثال|ومن أمثلة ذلك|مثلاً)(?:\s|$|[:：])/i, weight: 0.88 },
+    { type: "comparison", re: /^(?:بالمقارنة|على النقيض|في المقابل|بينما|أما بالنسبة إلى)(?:\s|$|[:：])/i, weight: 0.82 },
+    { type: "result", re: /^(?:وبالتالي|لذلك|ومن ثم|وعليه|مما سبق)(?:\s|$|[:：])/i, weight: 0.84 },
+    { type: "action", re: /^(?:على الإدارة|يرجى من|يرجى اتخاذ|يتخذ الإجراء|يتم اتخاذ)(?:\s|$|[:：])/i, weight: 0.82 }
   ];
   const domainLexicons = {
     academic: /جامعة|كلية|طالب|طلاب|مقرر|دراسي|امتحان|درجات|تخرج|قيد|فرقة|قسم/i,
@@ -65,6 +73,59 @@
     types.sort((a, b) => b.score - a.score);
     return types[0] && types[0].score ? { type: types[0].name, score: types[0].score, confidence: clamp(types[0].score / Math.max(5, String(source).split(/\s+/).length / 35), 0.2, 0.95) } : { type: "general", score: 0, confidence: 0.45 };
   }
+  const discourseMarkers = [
+    { relation: "cause", re: /(?:لأن|بسبب|نتيجة ل|نظراً ل|حيث إن|مما يؤدي إلى)/ },
+    { relation: "condition", re: /(?:إذا|في حال|بشرط|شريطة أن|ما لم)/ },
+    { relation: "contrast", re: /(?:لكن|غير أن|على النقيض|في المقابل|بينما)/ },
+    { relation: "sequence", re: /(?:أولاً|ثانياً|ثالثاً|بعد ذلك|ثم|لاحقاً|أخيراً)/ },
+    { relation: "inference", re: /(?:وبالتالي|لذلك|ومن ثم|وعليه|نستنتج)/ },
+    { relation: "evidence", re: /(?:وفقاً لـ|استناداً إلى|يتضح من|تشير البيانات|بالرجوع إلى)/ },
+    { relation: "example", re: /(?:على سبيل المثال|مثال|مثلاً|ومن أمثلة ذلك)/ }
+  ];
+  function detectDiscourseRelation(text) {
+    const t = normalize(text);
+    for (const item of discourseMarkers) if (item.re.test(t)) return item.relation;
+    return "neutral";
+  }
+  function detectParagraphRole(text, index, all) {
+    const t = normalize(text);
+    if (!t) return "separator";
+    const first = semanticType(t, index, all || []);
+    if (first.confidence >= 0.78 && first.type !== "paragraph") return first.type;
+    const relation = detectDiscourseRelation(t);
+    if (relation !== "neutral") return relation;
+    if (t.length > 260 && /[.!؟]/.test(t)) return "explanatory";
+    if (t.length < 90 && /[:：]$/.test(t)) return "subheading";
+    return "body";
+  }
+  function detectHeadingLevel(text) {
+    const t = normalize(text);
+    const numbered = t.match(/^([0-9٠-٩۰-۹]+(?:[.、-][0-9٠-٩۰-۹]+)*)/);
+    if (numbered) return Math.min(4, numbered[1].split(/[.、-]/).length);
+    if (/^(?:الباب|الجزء)\b/.test(t)) return 1;
+    if (/^(?:الفصل|القسم|المبحث)\b/.test(t)) return 2;
+    if (/^(?:المطلب|الفرع|المحور)\b/.test(t)) return 3;
+    return 2;
+  }
+  function analyzeParagraphs(lines, blocks) {
+    const groups = [];
+    let current = [];
+    lines.forEach((line, index) => {
+      if (!String(line).trim()) {
+        if (current.length) { groups.push(current); current = []; }
+      } else current.push(index);
+    });
+    if (current.length) groups.push(current);
+    return groups.map((indexes, groupIndex) => {
+      const text = indexes.map(i => lines[i]).join(" ");
+      const types = indexes.map(i => blocks[i].type);
+      const role = detectParagraphRole(text, indexes[0], lines);
+      return { index: groupIndex, lineIndexes: indexes, role, relation: detectDiscourseRelation(text),
+        sentenceCount: (text.match(/[.!؟]+/g) || []).length || 1,
+        headingLevel: types.includes("heading") ? detectHeadingLevel(text) : null,
+        wordCount: text.split(/\s+/).filter(Boolean).length };
+    });
+  }
   function analyze(source) {
     const lines = String(source || "").split(/\r?\n/);
     const counts = Object.create(null);
@@ -82,7 +143,7 @@
     return {
       lines: lines.length, words, paragraphs: counts.paragraph || 0, headings: headingCount,
       lists: (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0), notices: (counts.warning || 0) + (counts.notice || 0),
-      questions: counts.question || 0, categories: counts, blocks, documentType,
+      questions: counts.question || 0, categories: counts, blocks, paragraphsDetail, documentType,
       language: /[\u0600-\u06FF]/.test(source) ? "ar" : "und", structureDensity: density,
       confidence: clamp(blocks.reduce((n, b) => n + b.confidence, 0) / Math.max(1, blocks.length), 0.4, 0.98)
     };
@@ -130,7 +191,7 @@
     }
   }
   root.OfflineIntelligence = {
-    version: "1.1.0",
+    version: "1.2.0",
     model: null,
     analyze,
     inferLayout,
