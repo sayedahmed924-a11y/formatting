@@ -33,6 +33,10 @@ jobs:
           node --check engines/word-ooxml-intelligence.js
           test -s engines/word-visual-intelligence.js
           node --check engines/word-visual-intelligence.js
+          test -s engines/local-vision-model.js
+          node --check engines/local-vision-model.js
+          grep -Fq "./engines/local-vision-model.js" "beautiful format.html"
+          grep -Fq "LocalVisionModel.classify" "beautiful format.html"
           grep -Fq "./engines/word-visual-intelligence.js" "beautiful format.html"
           grep -Fq "WordVisualIntelligence.recognize" "beautiful format.html"
           grep -Fq "./engines/word-ooxml-intelligence.js" "beautiful format.html"
@@ -59,7 +63,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p vendor
+          mkdir -p vendor models/vision/mobilenetv4
+          curl -fL --retry 3 'https://huggingface.co/onnx-community/mobilenetv4_conv_small.e2400_r224_in1k/resolve/main/onnx/model.onnx' -o models/vision/mobilenetv4/model.onnx
+          curl -fL --retry 3 'https://huggingface.co/onnx-community/mobilenetv4_conv_small.e2400_r224_in1k/resolve/main/config.json' -o models/vision/mobilenetv4/config.json
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js' -o vendor/mammoth.browser.min.js
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js' -o vendor/jszip.min.js
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js' -o vendor/tesseract.min.js
@@ -72,9 +78,9 @@ jobs:
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js' -o vendor/docx.umd.min.js
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js' -o vendor/ort.min.js
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort-wasm-simd-threaded.wasm' -o vendor/ort-wasm-simd-threaded.wasm
-          for f in vendor/mammoth.browser.min.js vendor/jszip.min.js vendor/tesseract.min.js vendor/tesseract/worker.min.js vendor/tesseract-core-simd-lstm.wasm.js vendor/tesseract-core-simd-lstm.wasm vendor/tessdata/ara.traineddata.gz vendor/tessdata/eng.traineddata.gz vendor/docx.umd.min.js vendor/ort.min.js vendor/ort-wasm-simd-threaded.wasm; do
+          for f in models/vision/mobilenetv4/model.onnx models/vision/mobilenetv4/config.json vendor/mammoth.browser.min.js vendor/jszip.min.js vendor/tesseract.min.js vendor/tesseract/worker.min.js vendor/tesseract-core-simd-lstm.wasm.js vendor/tesseract-core-simd-lstm.wasm vendor/tessdata/ara.traineddata.gz vendor/tessdata/eng.traineddata.gz vendor/docx.umd.min.js vendor/ort.min.js vendor/ort-wasm-simd-threaded.wasm; do
             test -s "$f"
-            test "$(wc -c < "$f")" -gt 1000
+            if [[ "$f" == *.json ]]; then grep -q 'id2label\|labels' "$f"; else test "$(wc -c < "$f")" -gt 1000; fi
           done
       - name: Package complete offline project
         run: zip -r formatting-offline.zip . -x '.git/*' '.github/*'
