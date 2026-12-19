@@ -427,6 +427,8 @@
     <script src="./engines/document-structure-intelligence.js"></script>
     <script src="./vendor/jszip.min.js"></script>
     <script src="./engines/word-ooxml-intelligence.js"></script>
+    <script src="./vendor/tesseract.min.js"></script>
+    <script src="./engines/word-visual-intelligence.js"></script>
     <script src="./engines/offline-intelligence.js"></script>
     <script>
         function logA(name) {
@@ -1075,7 +1077,22 @@
                     structure.tables.forEach((table, ti) => {
                         logA(`جدول Word رقم ${ti + 1}: ${table.rowCount} صفوف × ${table.columns} أعمدة؛ ${table.complex ? "يتضمن دمج خلايا" : "بنية عادية"}.`);
                     });
-                    if (structure.drawings.length) logA("تم استخراج أوصاف الصور والرسوم النصية (alt/title) إن كانت محفوظة داخل ملف Word؛ التعرف البصري على محتوى الصورة يحتاج OCR/نموذج رؤية محلياً إضافياً.");
+                    if (structure.drawings.length) {
+                        logA("بدء التعرف البصري المحلي على الصور والرسوم المضمنة (OCR عربي + إنجليزي)...");
+                        try {
+                            const visual = await WordVisualIntelligence.recognize(structure, window.JSZip);
+                            window.__lastWordVisual = visual;
+                            logA(`نتائج OCR: معالجة ${visual.summary.processed} صورة، نص مستخرج من ${visual.summary.withText} صورة، ${visual.summary.possibleCharts} رسوم/مخططات محتملة تحتاج مراجعة.`);
+                            visual.images.forEach((item, index) => {
+                                if (item.ocrText) logA(`محتوى الصورة ${index + 1} (ثقة ${item.confidence == null ? "غير متاحة" : Math.round(item.confidence) + "%"}): ${item.ocrText.slice(0, 900)}`);
+                                else logA(`الصورة ${index + 1}: لا يوجد نص واضح قابل للاستخراج أو تعذر الوصول إلى ملف الوسائط.`);
+                            });
+                            const extracted = visual.images.filter(x => x.ocrText).map((x,i) => `[نص مستخرج من صورة/رسم ${i+1}]\n${x.ocrText}`).join("\n\n");
+                            if (extracted) document.getElementById('rawInput').value += "\n\n" + extracted;
+                        } catch (ocrError) {
+                            logA("تعذر تشغيل OCR المحلي: " + ocrError.message + "؛ تم الاحتفاظ بالنص وبنية Word دون تغيير.");
+                        }
+                    }
                 } else {
                     logA("تنبيه: مكتبة JSZip غير متاحة؛ تم استخراج النص بالطريقة الأساسية دون تحليل OOXML العميق.");
                 }
