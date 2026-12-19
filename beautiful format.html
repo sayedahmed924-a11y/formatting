@@ -1465,6 +1465,7 @@
                 let line = lines[i];
                 const semanticBlock = semanticIndex[String(line || '').trim().replace(/\\s+/g, ' ')] || null;
                 const semanticKind = semanticBlock && semanticBlock.confidence >= 0.72 ? semanticBlock.type : '';
+                const structureKind = semanticBlock && semanticBlock.structureType ? semanticBlock.structureType : '';
 
                 // كشف وحصد التواقيع الرسمية
                 const sigObj = CognitiveEngine.detectSignatureEntity(line);
@@ -1768,7 +1769,7 @@
                 }
 
                 // كشف العناوين الفرعية ($H_3$)
-                if (((line.endsWith(':') || line.endsWith('؟')) || semanticKind === 'question' || semanticKind === 'caption' || semanticKind === 'procedure' || (semanticBlock && semanticBlock.structureType === 'possible-subheading')) && line.length < 90) {
+                if (((line.endsWith(':') || line.endsWith('؟')) || semanticKind === 'question' || semanticKind === 'caption' || semanticKind === 'procedure' || structureKind === 'possible-subheading' || structureKind === 'table-caption' || structureKind === 'figure-caption' || structureKind === 'image-caption') && line.length < 90) {
                     flushList();
                     html += `<h3>${line}</h3>`;
                     DocumentIR.push({ type: 'h3', text: line });
@@ -1800,7 +1801,13 @@
 
                 const speechAct = CognitiveEngine.classifySpeechAct(line);
 
-                if (semanticKind === 'definition') {
+                if (structureKind === 'main-idea') {
+                    html += `<div class="summary-box"><h4>💡 الفكرة الرئيسية</h4><div>${styledLine}</div></div>`;
+                    DocumentIR.push({ type: 'main-idea', text: line });
+                } else if (structureKind === 'supporting-idea') {
+                    html += `<div class="action-card"><b>فكرة فرعية:</b> ${styledLine}</div>`;
+                    DocumentIR.push({ type: 'supporting-idea', text: line });
+                } else if (semanticKind === 'definition') {
                     html += `<div class="definition-card"><b>📖 تعريف دلالي:</b> ${styledLine}</div>`;
                     DocumentIR.push({ type: 'semantic-definition', text: line, confidence: semanticBlock.confidence });
                 } else if (semanticKind === 'warning' || semanticKind === 'recommendation' || semanticKind === 'objective' || semanticKind === 'conclusion') {
