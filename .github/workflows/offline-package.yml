@@ -5,6 +5,12 @@ on:
       - offline-local-runtime
     paths:
       - .github/workflows/offline-package.yml
+      - beautiful format.html
+      - engines/**
+      - models/**
+      - tools/**
+      - vendor/**
+      - README.md
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,6 +20,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate offline integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "beautiful format.html"
+          test -s "engines/offline-intelligence.js"
+          grep -Fq './vendor/mammoth.browser.min.js' "beautiful format.html"
+          grep -Fq './vendor/docx.umd.min.js' "beautiful format.html"
+          grep -Fq './vendor/ort.min.js' "beautiful format.html"
+          grep -Fq './engines/offline-intelligence.js' "beautiful format.html"
+          grep -Fq 'OfflineIntelligence.analyze(raw)' "beautiful format.html"
+          grep -Fq 'models/arabic-format.onnx' engines/offline-intelligence.js
+          echo "Offline HTML integration checks passed."
       - name: Download browser libraries
         shell: bash
         run: |
@@ -23,7 +42,10 @@ jobs:
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js' -o vendor/docx.umd.min.js
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js' -o vendor/ort.min.js
           curl -fL --retry 3 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort-wasm-simd-threaded.wasm' -o vendor/ort-wasm-simd-threaded.wasm
-          for f in vendor/*; do test "$(wc -c < "$f")" -gt 1000; done
+          for f in vendor/mammoth.browser.min.js vendor/docx.umd.min.js vendor/ort.min.js vendor/ort-wasm-simd-threaded.wasm; do
+            test -s "$f"
+            test "$(wc -c < "$f")" -gt 1000
+          done
       - name: Package complete offline project
         run: zip -r formatting-offline.zip . -x '.git/*' '.github/*'
       - name: Upload offline package
