@@ -433,6 +433,8 @@
         neuralConfidence: neural.ready ? neural.confidence : null, neuralUsed: !!(neural.ready && neural.confidence >= 0.72), signals: semantic.signals };
     });
     blocks = contextualizeBlocks(lines, blocks);
+    const structuralLayer = root.DocumentStructureIntelligence ? root.DocumentStructureIntelligence.analyze(lines, blocks) : { blocks, summary: { counts: {}, listGroups: [], tableRows: 0, captions: 0, ideaBlocks: 0 } };
+    blocks = structuralLayer.blocks;
     const semanticLayer = applySemanticAttention(lines, blocks);
     blocks = semanticLayer.blocks;
     const reportProfile = detectReportProfile(source);
@@ -452,6 +454,7 @@
       lists: (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0), notices: (counts.warning || 0) + (counts.notice || 0),
       questions: counts.question || 0, categories: counts, blocks, paragraphsDetail, documentType, reportProfile,
       reportVocabulary: (() => { const matches = root.ReportVocabularyArabic ? root.ReportVocabularyArabic.findMatches(source, 120) : []; const domains = Object.create(null); matches.forEach(x => { domains[x.domain] = (domains[x.domain] || 0) + 1; }); return { count: root.ReportVocabularyArabic ? root.ReportVocabularyArabic.count : 0, matched: matches.length, matches, domains }; })(),
+      documentStructure: structuralLayer.summary,
       semanticCoherence: semanticLayer.coherence, semanticEvaluated: semanticLayer.evaluated,
       language: /[\\u0600-\\u06FF]/.test(source) ? "ar" : "und", structureDensity: density,
       confidence: clamp(blocks.reduce((n, b) => n + b.confidence, 0) / Math.max(1, blocks.length), 0.4, 0.98) };
@@ -505,7 +508,7 @@
     }
   }
   root.OfflineIntelligence = {
-    version: "1.9.0",
+    version: "2.0.0",
     model: null,
     analyze,
     inferLayout,
