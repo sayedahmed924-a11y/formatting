@@ -28,7 +28,10 @@ jobs:
           test -s "engines/offline-intelligence.js"
           node --check engines/offline-intelligence.js
           grep -Fq "BUILTIN_TRAINING" engines/offline-intelligence.js
-          grep -Fq 'version: "1.7.0"' engines/offline-intelligence.js
+          grep -Fq 'version: "1.8.0"' engines/offline-intelligence.js
+          grep -Fq 'function detectReportProfile' engines/offline-intelligence.js
+          grep -Fq 'function applyReportContext' engines/offline-intelligence.js
+          node -e 'require("./engines/offline-intelligence.js"); const a=globalThis.OfflineIntelligence.analyze("تقرير مالي\nالبيانات المالية\nبلغت الإيرادات ١٠٠٠ جنيه\nالتوصيات\nيوصى بمراجعة المصروفات"); if (!a.reportProfile || a.reportProfile.type !== "financial" || !a.blocks.some(b => b.reportContext)) process.exit(1); console.log("Neural/report-context smoke test passed.");'
           grep -Fq './vendor/mammoth.browser.min.js' "beautiful format.html"
           grep -Fq './vendor/docx.umd.min.js' "beautiful format.html"
           grep -Fq './vendor/ort.min.js' "beautiful format.html"
