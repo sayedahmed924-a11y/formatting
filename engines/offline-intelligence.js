@@ -24,21 +24,82 @@
     if (/^[\d٠-٩۰-۹.,،٪%\s/-]+$/.test(t)) return "numeric";
     return "paragraph";
   }
+  const semanticRules = [
+    { type: "definition", re: /^(?:يقصد بـ|يعرف(?:\s+)?|التعريف|هو عبارة عن|هي عبارة عن|يعني أن)\s*/i, weight: 0.9 },
+    { type: "objective", re: /^(?:الهدف من|تهدف(?: هذه| هذه الوثيقة)?|الأهداف|الغرض من|يسعى هذا)(?:\s|$|[:：])/i, weight: 0.86 },
+    { type: "procedure", re: /^(?:إجراءات|خطوات|آلية العمل|طريقة التنفيذ|يتم(?:\s+)?(?:أولاً|ثانياً)|مرحلة)(?:\s|$|[:：])/i, weight: 0.85 },
+    { type: "warning", re: /^(?:تحذير|تنبيه|ملاحظة هامة|هام جداً|يرجى الانتباه|يحظر|ممنوع)\s*[:：-]?/i, weight: 0.94 },
+    { type: "conclusion", re: /^(?:الخلاصة|الاستنتاجات|وفي الختام|ختاماً|نخلص إلى)(?:\s|$|[:：])/i, weight: 0.88 },
+    { type: "recommendation", re: /^(?:التوصيات|يوصى بـ|نوصي بـ|من الأفضل|ينبغي)(?:\s|$|[:：])/i, weight: 0.84 },
+    { type: "question", re: /^(?:سؤال|السؤال|س\s*[:：]|لماذا|كيف|ما هو|ما هي)(?:\s|$|[:：])/i, weight: 0.86 },
+    { type: "reference", re: /^(?:المراجع|المصادر|المصدر|References|Sources)\s*[:：]?$/i, weight: 0.96 },
+    { type: "signature", re: /^(?:وتفضلوا بقبول|مع خالص التحية|التوقيع|الاسم\s*[:：]|يعتمد|رئيس القسم|مدير)(?:\s|$|[:：])/i, weight: 0.8 }
+  ];
+  const domainLexicons = {
+    academic: /جامعة|كلية|طالب|طلاب|مقرر|دراسي|امتحان|درجات|تخرج|قيد|فرقة|قسم/i,
+    administrative: /إدارة|إداري|خطاب|قرار|محضر|صادر|وارد|مرفقات|اعتماد|تعميم/i,
+    legal: /قانون|مادة|لائحة|طرف|التزام|جزاء|مسؤولية|عقد|بند|محكمة/i,
+    financial: /مبلغ|جنيه|ريال|ميزانية|مصروفات|سداد|فاتورة|ضريبة|إجمالي|نسبة/i,
+    technical: /نظام|برنامج|بيانات|خادم|شبكة|تقنية|ملف|قاعدة|تشغيل|واجهة/i,
+    scientific: /منهجية|عينة|نتائج|تحليل|فرضية|تجربة|بحث|دراسة|قياس|جدول/i
+  };
+  function semanticType(line, index, all) {
+    const t = normalize(line);
+    if (!t) return { type: "empty", confidence: 1, signals: [] };
+    for (const rule of semanticRules) if (rule.re.test(t)) return { type: rule.type, confidence: rule.weight, signals: [rule.type] };
+    if (patterns.numbered.test(t)) return { type: "numbered-list", confidence: 0.99, signals: ["explicit-number"] };
+    if (patterns.bullet.test(t)) return { type: "bullet-list", confidence: 0.99, signals: ["explicit-bullet"] };
+    if (/^(?:الباب|الفصل|القسم|المادة|المبحث|الجزء)\s*\S+/i.test(t)) return { type: "heading", confidence: 0.96, signals: ["structural-keyword"] };
+    if (/^[\d٠-٩۰-۹.,،٪%\s/-]+$/.test(t)) return { type: "numeric", confidence: 0.98, signals: ["numeric-only"] };
+    if (/^(?:جدول|شكل|رسم بياني|الصورة)\s*\(?\s*[\d٠-٩]+/i.test(t)) return { type: "caption", confidence: 0.88, signals: ["caption-prefix"] };
+    if (t.length < 100 && /:$/.test(t)) return { type: "heading", confidence: 0.76, signals: ["terminal-colon"] };
+    if (t.length < 75 && /^[\u0600-\u06FF\w][^.!؟]{2,}$/.test(t) && all && all[index + 1] && String(all[index + 1]).trim().length > 100) {
+      return { type: "heading", confidence: 0.63, signals: ["short-line-before-long-paragraph"] };
+    }
+    if (/[؟?]$/.test(t)) return { type: "question", confidence: 0.72, signals: ["question-mark"] };
+    if (/\b(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4})\b/.test(t)) return { type: "date-or-record", confidence: 0.72, signals: ["date-pattern"] };
+    return { type: "paragraph", confidence: 0.68, signals: ["default-prose"] };
+  }
+  function detectDocumentType(source) {
+    const types = Object.entries(domainLexicons).map(([name, re]) => ({ name, score: (String(source).match(new RegExp(re.source, "gi")) || []).length }));
+    types.sort((a, b) => b.score - a.score);
+    return types[0] && types[0].score ? { type: types[0].name, score: types[0].score, confidence: clamp(types[0].score / Math.max(5, String(source).split(/\s+/).length / 35), 0.2, 0.95) } : { type: "general", score: 0, confidence: 0.45 };
+  }
   function analyze(source) {
     const lines = String(source || "").split(/\r?\n/);
     const counts = Object.create(null);
-    lines.forEach(line => { const k = classifyLine(line); counts[k] = (counts[k] || 0) + 1; });
+    const blocks = lines.map((line, index) => {
+      const semantic = semanticType(line, index, lines);
+      const basic = classifyLine(line);
+      const type = semantic.confidence >= 0.72 ? semantic.type : basic;
+      counts[type] = (counts[type] || 0) + 1;
+      return { index, text: line, type, confidence: semantic.confidence, signals: semantic.signals };
+    });
+    const documentType = detectDocumentType(source);
+    const words = String(source || "").trim().split(/\s+/).filter(Boolean).length;
+    const headingCount = (counts.heading || 0) + (counts.title || 0);
+    const density = words ? clamp(Math.round((headingCount + (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0)) / Math.max(1, lines.length) * 100), 0, 100) : 0;
     return {
-      lines: lines.length,
-      paragraphs: counts.paragraph || 0,
-      headings: counts.heading || 0,
-      lists: (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0),
-      notices: counts.notice || 0,
-      questions: counts.question || 0,
-      categories: counts,
-      language: /[\u0600-\u06FF]/.test(source) ? "ar" : "und",
-      confidence: clamp(0.55 + Math.min(lines.length, 100) / 500, 0.55, 0.75)
+      lines: lines.length, words, paragraphs: counts.paragraph || 0, headings: headingCount,
+      lists: (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0), notices: (counts.warning || 0) + (counts.notice || 0),
+      questions: counts.question || 0, categories: counts, blocks, documentType,
+      language: /[\u0600-\u06FF]/.test(source) ? "ar" : "und", structureDensity: density,
+      confidence: clamp(blocks.reduce((n, b) => n + b.confidence, 0) / Math.max(1, blocks.length), 0.4, 0.98)
     };
+  }
+  function inferLayout(source) {
+    const result = analyze(source);
+    const recommendations = [];
+    if (result.headings > 1) recommendations.push("hierarchical-headings");
+    if (result.lists > 0) recommendations.push("consistent-lists");
+    if ((result.categories.numeric || 0) > 2) recommendations.push("numeric-alignment");
+    if ((result.categories.warning || 0) + (result.categories.notice || 0) > 0) recommendations.push("warning-callouts");
+    if ((result.categories.reference || 0) > 0) recommendations.push("reference-section");
+    if ((result.categories.objective || 0) + (result.categories.conclusion || 0) > 0) recommendations.push("report-structure");
+    if (result.documentType.type === "academic") recommendations.push("academic-report-layout");
+    if (result.documentType.type === "administrative") recommendations.push("official-memo-layout");
+    if (result.documentType.type === "financial") recommendations.push("financial-data-layout");
+    return { ...result, recommendations };
   }
   function readLearning() {
     try { return JSON.parse(root.localStorage.getItem(STORE_KEY) || '{"corrections":[],"decisions":{}}'); }
@@ -68,10 +129,12 @@
     }
   }
   root.OfflineIntelligence = {
-    version: "1.0.0",
+    version: "1.1.0",
     model: null,
     analyze,
+    inferLayout,
     classifyLine,
+    semanticType,
     rememberCorrection,
     loadOnnxModel,
     getLearningStats() { const d = readLearning(); return { corrections: d.corrections.length }; },
