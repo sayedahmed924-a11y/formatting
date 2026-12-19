@@ -194,16 +194,18 @@
   function readNeuralModel() {
     try { return JSON.parse(root.localStorage.getItem(NEURAL_KEY)||"null"); } catch (_) { return null; }
   }
+  let neuralCache = null;
   function getNeuralState() {
+    if (neuralCache) return neuralCache;
     const data=readLearning(), samples=(data.corrections||[]).filter(x=>neuralLabels.includes(x.preferredType));
     const labels=[...new Set(samples.map(x=>x.preferredType))];
-    if(samples.length<4||labels.length<2) return {ready:false,samples:samples.length,labels:labels.length,reason:"تحتاج الشبكة إلى 4 تصحيحات على الأقل موزعة على فئتين."};
+    if(samples.length<4||labels.length<2) return (neuralCache={ready:false,samples:samples.length,labels:labels.length,reason:"تحتاج الشبكة إلى 4 تصحيحات على الأقل موزعة على فئتين."});
     let model=readNeuralModel();
     if(!model||model.sampleCount!==samples.length||model.labels.join("|")!==labels.join("|")) {
       model=trainNeuralModel(samples,labels,100); model.labels=labels; model.sampleCount=samples.length;
       try { root.localStorage.setItem(NEURAL_KEY,JSON.stringify(model)); } catch (_) {}
     }
-    return {ready:true,samples:samples.length,labels:labels.length,model};
+    return (neuralCache={ready:true,samples:samples.length,labels:labels.length,model});
   }
   function neuralPredict(text) {
     const state=getNeuralState();
@@ -221,7 +223,7 @@
       const basic = classifyLine(line);
       const type = neural.ready && neural.confidence >= 0.72 ? neural.type : (semantic.confidence >= 0.72 ? semantic.type : basic);
       counts[type] = (counts[type] || 0) + 1;
-      return { index, text: line, type, confidence: semantic.confidence, signals: semantic.signals };
+      return { index, text: line, type, confidence: neural.ready && neural.confidence >= 0.72 ? neural.confidence : semantic.confidence, neuralConfidence: neural.ready ? neural.confidence : null, neuralUsed: !!(neural.ready && neural.confidence >= 0.72), signals: semantic.signals };
     });
     const paragraphsDetail = analyzeParagraphs(lines, blocks);
     const documentType = detectDocumentType(source);
@@ -262,7 +264,8 @@
     data.corrections = data.corrections.filter(x => x.key !== key);
     data.corrections.push({ key, preferredType, updatedAt: new Date().toISOString() });
     data.corrections = data.corrections.slice(-500);
-    try { root.localStorage.setItem(STORE_KEY, JSON.stringify(data)); return true; }
+    neuralCache = null;
+    try { root.localStorage.setItem(STORE_KEY, JSON.stringify(data)); return true;
     catch (_) { return false; }
   }
   async function loadOnnxModel(path) {
