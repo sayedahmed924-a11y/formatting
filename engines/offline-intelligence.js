@@ -202,7 +202,7 @@
     if(samples.length<4||labels.length<2) return (neuralCache={ready:false,samples:samples.length,labels:labels.length,reason:"تحتاج الشبكة إلى 4 تصحيحات على الأقل موزعة على فئتين."});
     const signature=samples.map(x=>x.key+"::"+x.preferredType).join("|");
     let model=readNeuralModel();
-    if(!model||model.signature!==signature||model.labels.join("|")!==labels.join("|")) {
+    if(!model||!Array.isArray(model)||model.signature!==signature||model.labels.join("|")!==labels.join("|")) {
       model=[0,1,2].map(seed=>{ const m=trainNeuralModel(samples,labels,100,seed*7919); m.labels=labels; m.sampleCount=samples.length; m.signature=signature; return m; });
       try { root.localStorage.setItem(NEURAL_KEY,JSON.stringify(model)); } catch (_) {}
     }
