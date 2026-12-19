@@ -1091,8 +1091,10 @@
                 logA(`توصيات التنسيق الذكي: ${(semanticInsight.recommendations || []).join('، ') || 'تنسيق عام متوازن'}`);
                 const neuralStatus = OfflineIntelligence.getNeuralStatus ? OfflineIntelligence.getNeuralStatus() : { ready: false, samples: 0 };
                 logA(neuralStatus.ready ? `الشبكة العصبية المحلية المدرّبة: مفعّلة، ${neuralStatus.samples} مثال تدريب عربي، منها ${neuralStatus.userCorrections || 0} تصحيحاً من المستخدم، وتجمع نتائج ${neuralStatus.ensembleSize || 3} شبكات مستقلة.` : `الشبكة العصبية المحلية: وضع الاستعداد؛ ${neuralStatus.reason || 'أضف تصحيحات تنسيق متنوعة لتبدأ عملية التعلم.'}`);
-                logA(`تحليل العلاقات بين الفقرات: ${(semanticInsight.paragraphsDetail || []).filter(p => p.relation !== "neutral").length} علاقة دلالية، مع تحليل مستويات العناوين.`);\n                logA(`فهم سياق المستند: ${(semanticInsight.blocks || []).filter(b => b.context && b.context.sectionPath && b.context.sectionPath.length).length} فقرة مرتبطة بهيكل الأقسام، و${(semanticInsight.blocks || []).filter(b => (b.signals || []).includes("heading-supported-by-following-paragraph")).length} عنواناً تم التحقق منه بسياق الفقرة التالية.`);
+                logA(`تحليل العلاقات بين الفقرات: ${(semanticInsight.paragraphsDetail || []).filter(p => p.relation !== "neutral").length} علاقة دلالية، مع تحليل مستويات العناوين.`);
+                logA(`فهم سياق المستند: ${(semanticInsight.blocks || []).filter(b => b.context && b.context.sectionPath && b.context.sectionPath.length).length} فقرة مرتبطة بهيكل الأقسام، و${(semanticInsight.blocks || []).filter(b => (b.signals || []).includes("heading-supported-by-following-paragraph")).length} عنواناً تم التحقق منه بسياق الفقرة التالية.`);
                 logA(`طبقة الانتباه الدلالي: متوسط ترابط المحتوى ${Math.round((semanticInsight.semanticCoherence || 0) * 100)}% عبر ${semanticInsight.semanticEvaluated || 0} كتلة، مع رصد الروابط الموضوعية بين الفقرات.`);
+                logA(`محلل التقارير المتخصص: نوع التقرير ${semanticInsight.reportProfile?.type || "general"}، درجة التمييز ${Math.round((semanticInsight.reportProfile?.confidence || 0) * 100)}%، مع ربط كل كتلة بدورها داخل التقرير.`);
             }
 
             // 1. المعالجة الأولية
