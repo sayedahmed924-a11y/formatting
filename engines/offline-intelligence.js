@@ -372,6 +372,56 @@
     });
     return { blocks: enriched, coherence: evaluated ? Number((coherent / evaluated).toFixed(3)) : 0, evaluated };
   }
+  // Report-domain attention: identify the report family and reinterpret sections in that domain.
+  const reportProfiles = {
+    academic: /جامعة|كلية|طالب|مقرر|دراسي|امتحان|تخرج|بحث|دراسة|فرضية|عينة/g,
+    administrative: /إدارة|قرار|خطاب|محضر|معاملة|إجراء|اعتماد|تعميم|مرفقات/g,
+    financial: /ميزانية|إيرادات|مصروفات|مبلغ|جنيه|تكلفة|موازنة|سداد|فاتورة|ربحية/g,
+    technical: /نظام|خادم|شبكة|برنامج|تشغيل|تقني|صيانة|أمن معلومات|قاعدة بيانات/g,
+    performance: /مؤشر|إنجاز|مستهدف|أداء|إنتاجية|كفاءة|فعالية|نسبة|تقييم/g,
+    project: /مشروع|مرحلة|نطاق العمل|جدول زمني|مخرج|مخاطر|توريد|تنفيذ/g,
+    meeting: /اجتماع|محضر|جلسة|الحاضرون|جدول الأعمال|توصية اللجنة|قرار اللجنة/g,
+    quality: /جودة|مطابقة|تدقيق|مراجعة|ملاحظة|تصحيح|عدم المطابقة|معيار/g,
+    humanResources: /موظف|عاملين|موارد بشرية|تدريب|تعيين|حضور|انصراف|كفاءة العاملين/g,
+    research: /منهجية|فرضية|متغير|عينة|استبيان|تحليل إحصائي|نتائج الدراسة|الدراسات السابقة/g
+  };
+  function detectReportProfile(source) {
+    const text = normalize(source).toLowerCase();
+    const scores = Object.entries(reportProfiles).map(([name, re]) => ({
+      name, score: (text.match(new RegExp(re.source, "g")) || []).length
+    })).sort((a, b) => b.score - a.score);
+    const best = scores[0] || { name: "general", score: 0 };
+    const total = scores.reduce((sum, item) => sum + item.score, 0);
+    return { type: best.score ? best.name : "general", score: best.score,
+      confidence: best.score ? Number(clamp(best.score / Math.max(3, total * 0.55), 0.25, 0.96).toFixed(3)) : 0.4,
+      alternatives: scores.filter(x => x.score > 0).slice(0, 3).map(x => ({ type: x.name, score: x.score })) };
+  }
+  function inferReportSectionRole(line, profile) {
+    const t = normalize(line);
+    if (/^(?:الملخص التنفيذي|ملخص التقرير|الملخص)/.test(t)) return "executive-summary";
+    if (/^(?:نطاق العمل|حدود الدراسة|نطاق التقرير)/.test(t)) return "scope";
+    if (/^(?:المنهجية|منهجية العمل|مصادر البيانات|آلية القياس)/.test(t)) return "methodology";
+    if (/^(?:الوضع الراهن|تحليل الوضع|التحليل|عرض النتائج|النتائج)/.test(t)) return "analysis";
+    if (/^(?:المؤشرات|مؤشرات الأداء|النتائج الرقمية|البيانات المالية)/.test(t)) return "metrics";
+    if (/^(?:المخاطر|التحديات|المعوقات|الملاحظات)/.test(t)) return "risks";
+    if (/^(?:الإجراءات التصحيحية|خطة المعالجة|الإجراءات المتخذة)/.test(t)) return "corrective-actions";
+    if (/^(?:التوصيات|التوصيات التنفيذية|خطة العمل)/.test(t)) return "recommendations";
+    if (/^(?:النتيجة النهائية|الخلاصة|الاستنتاجات)/.test(t)) return "conclusion";
+    if (profile === "meeting" && /^(?:الحاضرون|جدول الأعمال|التكليفات)/.test(t)) return "meeting-record";
+    return "content";
+  }
+  function applyReportContext(lines, blocks, profile) {
+    let currentRole = "opening";
+    return blocks.map((block, index) => {
+      const role = inferReportSectionRole(lines[index] || "", profile.type);
+      if (role !== "content") currentRole = role;
+      const contextSignals = [];
+      if (role !== "content") contextSignals.push("report-section-" + role);
+      if (profile.type !== "general" && profile.confidence >= 0.45) contextSignals.push("report-domain-" + profile.type);
+      return { ...block, reportContext: { domain: profile.type, sectionRole: role, activeSectionRole: currentRole,
+        domainConfidence: profile.confidence }, signals: (block.signals || []).concat(contextSignals) };
+    });
+  }
   function analyze(source) {
     const lines = String(source || "").split(/\r?\n/);
     let blocks = lines.map((line, index) => {
@@ -385,6 +435,8 @@
     blocks = contextualizeBlocks(lines, blocks);
     const semanticLayer = applySemanticAttention(lines, blocks);
     blocks = semanticLayer.blocks;
+    const reportProfile = detectReportProfile(source);
+    blocks = applyReportContext(lines, blocks, reportProfile);
     const counts = Object.create(null);
     blocks.forEach(block => { counts[block.type] = (counts[block.type] || 0) + 1; });
     const paragraphsDetail = analyzeParagraphs(lines, blocks);
@@ -394,7 +446,7 @@
     const density = words ? clamp(Math.round((headingCount + (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0)) / Math.max(1, lines.length) * 100), 0, 100) : 0;
     return { lines: lines.length, words, paragraphs: counts.paragraph || 0, headings: headingCount,
       lists: (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0), notices: (counts.warning || 0) + (counts.notice || 0),
-      questions: counts.question || 0, categories: counts, blocks, paragraphsDetail, documentType,\n      semanticCoherence: semanticLayer.coherence, semanticEvaluated: semanticLayer.evaluated,
+      questions: counts.question || 0, categories: counts, blocks, paragraphsDetail, documentType, reportProfile,\n      semanticCoherence: semanticLayer.coherence, semanticEvaluated: semanticLayer.evaluated,
       language: /[\\u0600-\\u06FF]/.test(source) ? "ar" : "und", structureDensity: density,
       confidence: clamp(blocks.reduce((n, b) => n + b.confidence, 0) / Math.max(1, blocks.length), 0.4, 0.98) };
   }
@@ -411,6 +463,11 @@
     if (result.documentType.type === "academic") recommendations.push("academic-report-layout");
     if (result.documentType.type === "administrative") recommendations.push("official-memo-layout");
     if (result.documentType.type === "financial") recommendations.push("financial-data-layout");
+    if (result.reportProfile.type !== "general") recommendations.push("report-domain-" + result.reportProfile.type);
+    if (result.reportProfile.type === "performance") recommendations.push("kpi-summary-and-trend-layout");
+    if (result.reportProfile.type === "project") recommendations.push("project-milestones-and-risks-layout");
+    if (result.reportProfile.type === "meeting") recommendations.push("meeting-decisions-and-actions-layout");
+    if (result.reportProfile.type === "quality") recommendations.push("audit-findings-corrective-actions-layout");
     return { ...result, recommendations };
   }
   function readLearning() {
