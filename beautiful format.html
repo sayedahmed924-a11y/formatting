@@ -1089,6 +1089,7 @@
                 });
                 logA(`محرك الفهم الدلالي: نوع المحتوى ${semanticInsight.documentType.type}، ثقة التحليل ${Math.round(semanticInsight.confidence * 100)}%، كثافة البنية ${semanticInsight.structureDensity}%`);
                 logA(`توصيات التنسيق الذكي: ${(semanticInsight.recommendations || []).join('، ') || 'تنسيق عام متوازن'}`);
+                logA(`تحليل العلاقات بين الفقرات: ${(semanticInsight.paragraphsDetail || []).filter(p => p.relation !== "neutral").length} علاقة دلالية، مع تحليل مستويات العناوين.`);
             }
 
             // 1. المعالجة الأولية
@@ -1198,7 +1199,7 @@
             // ملخص فهم المحتوى: توصيات بنيوية دون إعادة صياغة النص الأصلي
             if (semanticInsight) {
                 const typeLabels = { academic: 'محتوى أكاديمي', administrative: 'محتوى إداري', legal: 'محتوى قانوني', financial: 'محتوى مالي', technical: 'محتوى تقني', scientific: 'محتوى علمي', general: 'محتوى عام' };
-                html += `<div class="dossier-card" style="border-right:5px solid #0d9488;"><b style="color:#0f766e;">🧠 تحليل بنية المحتوى</b><div class="dossier-grid"><div class="dossier-item"><b>التصنيف:</b> ${typeLabels[semanticInsight.documentType.type] || 'محتوى عام'}</div><div class="dossier-item"><b>ثقة التحليل:</b> ${Math.round(semanticInsight.confidence * 100)}%</div><div class="dossier-item"><b>العناوين المكتشفة:</b> ${semanticInsight.headings}</div><div class="dossier-item"><b>عناصر القوائم:</b> ${semanticInsight.lists}</div></div></div>`;
+                html += `<div class="dossier-card" style="border-right:5px solid #0d9488;"><b style="color:#0f766e;">🧠 تحليل بنية المحتوى</b><div class="dossier-grid"><div class="dossier-item"><b>التصنيف:</b> ${typeLabels[semanticInsight.documentType.type] || 'محتوى عام'}</div><div class="dossier-item"><b>ثقة التحليل:</b> ${Math.round(semanticInsight.confidence * 100)}%</div><div class="dossier-item"><b>العناوين المكتشفة:</b> ${semanticInsight.headings}</div><div class="dossier-item"><b>عناصر القوائم:</b> ${semanticInsight.lists}</div><div class="dossier-item"><b>الفقرات المحللة:</b> ${(semanticInsight.paragraphsDetail || []).length}</div><div class="dossier-item"><b>العلاقات المنطقية:</b> ${(semanticInsight.paragraphsDetail || []).filter(p => p.relation !== "neutral").length}</div></div></div>`;
                 DocumentIR.push({ type: 'semantic-analysis', data: { documentType: semanticInsight.documentType, confidence: semanticInsight.confidence, recommendations: semanticInsight.recommendations } });
             }
 
