@@ -266,6 +266,60 @@
           nextType: next ? next.type : null, sectionPath: path, listGroup: activeList ? activeList.start : null }, signals };
     });
   }
+  // Lightweight semantic-attention layer: hashed Arabic token vectors and local topic coherence.
+  // It complements the supervised neural ensemble without changing or generating source text.
+  const semanticStopWords = new Set(["من","في","على","إلى","عن","أن","إن","هو","هي","هذا","هذه","ذلك","تلك","تم","مع","و","أو","ثم","كما","قد","لا","ما","كل","بعد","قبل","بين","حتى","كان","تكون","يكون"]);
+  function semanticVector(value) {
+    const tokens = normalize(value).toLowerCase().match(/[\\u0600-\\u06FFa-z0-9]+/g) || [];
+    const vector = new Array(64).fill(0);
+    const useful = tokens.filter(token => token.length > 1 && !semanticStopWords.has(token));
+    useful.forEach(token => {
+      let hash = 2166136261;
+      for (let i = 0; i < token.length; i++) hash = Math.imul(hash ^ token.charCodeAt(i), 16777619);
+      const index = (hash >>> 0) % vector.length;
+      vector[index] += 1 / Math.sqrt(token.length);
+      // Character n-grams provide a tolerant signal for Arabic inflections and spelling variants.
+      for (let n = 2; n <= 3; n++) for (let j = 0; j <= token.length - n; j++) {
+        let gramHash = 0;
+        for (let k = 0; k < n; k++) gramHash = (gramHash * 31 + token.charCodeAt(j + k)) >>> 0;
+        vector[gramHash % vector.length] += 0.12 / n;
+      }
+    });
+    const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0)) || 1;
+    return vector.map(value => value / norm);
+  }
+  function semanticCosine(a, b) {
+    return a.reduce((sum, value, index) => sum + value * (b[index] || 0), 0);
+  }
+  function applySemanticAttention(lines, blocks) {
+    const vectors = lines.map(line => semanticVector(line));
+    const documentVector = new Array(64).fill(0);
+    vectors.forEach(vector => vector.forEach((value, index) => { documentVector[index] += value; }));
+    const documentNorm = Math.sqrt(documentVector.reduce((sum, value) => sum + value * value, 0)) || 1;
+    for (let i = 0; i < documentVector.length; i++) documentVector[i] /= documentNorm;
+    let coherent = 0, evaluated = 0;
+    const enriched = blocks.map((block, index) => {
+      if (!String(lines[index] || "").trim() || block.type === "empty") return { ...block, semanticAttention: null };
+      const previous = index > 0 ? blocks[index - 1] : null;
+      const next = index + 1 < blocks.length ? blocks[index + 1] : null;
+      const prevScore = previous && previous.type !== "empty" ? semanticCosine(vectors[index], vectors[index - 1]) : 0;
+      const nextScore = next && next.type !== "empty" ? semanticCosine(vectors[index], vectors[index + 1]) : 0;
+      const topicScore = semanticCosine(vectors[index], documentVector);
+      const neighborCount = (previous && previous.type !== "empty" ? 1 : 0) + (next && next.type !== "empty" ? 1 : 0);
+      const localCoherence = neighborCount ? (prevScore + nextScore) / neighborCount : topicScore;
+      const attention = clamp(localCoherence * 0.72 + topicScore * 0.28, 0, 1);
+      evaluated++;
+      coherent += attention;
+      const semanticSignals = [];
+      if (prevScore >= 0.22) semanticSignals.push("semantic-link-previous");
+      if (nextScore >= 0.22) semanticSignals.push("semantic-link-next");
+      if (topicScore >= 0.28) semanticSignals.push("document-topic-alignment");
+      return { ...block, semanticAttention: { previous: Number(prevScore.toFixed(3)), next: Number(nextScore.toFixed(3)),
+        topic: Number(topicScore.toFixed(3)), coherence: Number(attention.toFixed(3)) },
+        signals: (block.signals || []).concat(semanticSignals) };
+    });
+    return { blocks: enriched, coherence: evaluated ? Number((coherent / evaluated).toFixed(3)) : 0, evaluated };
+  }
   function analyze(source) {
     const lines = String(source || "").split(/\r?\n/);
     let blocks = lines.map((line, index) => {
@@ -276,7 +330,7 @@
       return { index, text: line, type, confidence: neural.ready && neural.confidence >= 0.72 ? neural.confidence : semantic.confidence,
         neuralConfidence: neural.ready ? neural.confidence : null, neuralUsed: !!(neural.ready && neural.confidence >= 0.72), signals: semantic.signals };
     });
-    blocks = contextualizeBlocks(lines, blocks);
+    blocks = contextualizeBlocks(lines, blocks);\n    const semanticLayer = applySemanticAttention(lines, blocks);\n    blocks = semanticLayer.blocks;
     const counts = Object.create(null);
     blocks.forEach(block => { counts[block.type] = (counts[block.type] || 0) + 1; });
     const paragraphsDetail = analyzeParagraphs(lines, blocks);
@@ -286,7 +340,7 @@
     const density = words ? clamp(Math.round((headingCount + (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0)) / Math.max(1, lines.length) * 100), 0, 100) : 0;
     return { lines: lines.length, words, paragraphs: counts.paragraph || 0, headings: headingCount,
       lists: (counts["numbered-list"] || 0) + (counts["bullet-list"] || 0), notices: (counts.warning || 0) + (counts.notice || 0),
-      questions: counts.question || 0, categories: counts, blocks, paragraphsDetail, documentType,
+      questions: counts.question || 0, categories: counts, blocks, paragraphsDetail, documentType,\n      semanticCoherence: semanticLayer.coherence, semanticEvaluated: semanticLayer.evaluated,
       language: /[\\u0600-\\u06FF]/.test(source) ? "ar" : "und", structureDensity: density,
       confidence: clamp(blocks.reduce((n, b) => n + b.confidence, 0) / Math.max(1, blocks.length), 0.4, 0.98) };
   }
@@ -334,7 +388,7 @@
     }
   }
   root.OfflineIntelligence = {
-    version: "1.5.0",
+    version: "1.6.0",
     model: null,
     analyze,
     inferLayout,
