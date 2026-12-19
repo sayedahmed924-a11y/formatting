@@ -30,7 +30,7 @@ jobs:
           grep -Fq './vendor/docx.umd.min.js' "beautiful format.html"
           grep -Fq './vendor/ort.min.js' "beautiful format.html"
           grep -Fq './engines/offline-intelligence.js' "beautiful format.html"
-          grep -Fq 'OfflineIntelligence.analyze(raw)' "beautiful format.html"
+          grep -Eq 'OfflineIntelligence\.(analyze|inferLayout)\(raw\)' "beautiful format.html"
           grep -Fq 'models/arabic-format.onnx' engines/offline-intelligence.js
           echo "Offline HTML integration checks passed."
       - name: Download browser libraries
