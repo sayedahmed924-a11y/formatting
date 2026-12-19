@@ -254,8 +254,8 @@
         else activeList = { kind, count: 1, start: index };
         contextualType = kind;
         signals.push("neighboring-list-sequence");
-      } else if (text && contextualType !== "heading" && contextualType !== "empty" && activeList && !shortStandalone) {
-        // A wrapped line may belong to the preceding list item; keep it as prose, but record the relation.
+      } else if (text && contextualType !== "heading" && contextualType !== "empty" && activeList && /^\\s{2,}\\S/.test(String(lines[index] || ""))) {
+        // Preserve an indented wrapped line as part of the preceding list item.
         signals.push("list-context-continuation");
       } else if (text && contextualType !== "empty" && contextualType !== "heading" && !numbered && !bullet) {
         activeList = null;
