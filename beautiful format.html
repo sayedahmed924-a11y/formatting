@@ -1079,7 +1079,17 @@
 
             DocumentIR = [];
             document.getElementById('algoLog').innerText = "> جاري بدء المعالجة المعرفية والاستيعاب اللغوي الشامل V9.0...";
-            if (window.OfflineIntelligence) { const insight = OfflineIntelligence.analyze(raw); logA(`Offline Arabic analysis: ${insight.paragraphs} paragraphs, ${insight.headings} headings, ${insight.lists} list items; source text preserved`); }
+            let semanticInsight = null;
+            const semanticIndex = Object.create(null);
+            if (window.OfflineIntelligence) {
+                semanticInsight = OfflineIntelligence.inferLayout(raw);
+                semanticInsight.blocks.forEach(block => {
+                    const key = String(block.text || '').trim().replace(/\\s+/g, ' ');
+                    if (key) semanticIndex[key] = block;
+                });
+                logA(`محرك الفهم الدلالي: نوع المحتوى ${semanticInsight.documentType.type}، ثقة التحليل ${Math.round(semanticInsight.confidence * 100)}%، كثافة البنية ${semanticInsight.structureDensity}%`);
+                logA(`توصيات التنسيق الذكي: ${(semanticInsight.recommendations || []).join('، ') || 'تنسيق عام متوازن'}`);
+            }
 
             // 1. المعالجة الأولية
             logA("Sanitizer, Orthography, Tanween, Revisions, Anaphora & Numerals");
@@ -1184,6 +1194,13 @@
                     </div>
                 </div>
             `;
+
+            // ملخص فهم المحتوى: توصيات بنيوية دون إعادة صياغة النص الأصلي
+            if (semanticInsight) {
+                const typeLabels = { academic: 'محتوى أكاديمي', administrative: 'محتوى إداري', legal: 'محتوى قانوني', financial: 'محتوى مالي', technical: 'محتوى تقني', scientific: 'محتوى علمي', general: 'محتوى عام' };
+                html += `<div class="dossier-card" style="border-right:5px solid #0d9488;"><b style="color:#0f766e;">🧠 تحليل بنية المحتوى</b><div class="dossier-grid"><div class="dossier-item"><b>التصنيف:</b> ${typeLabels[semanticInsight.documentType.type] || 'محتوى عام'}</div><div class="dossier-item"><b>ثقة التحليل:</b> ${Math.round(semanticInsight.confidence * 100)}%</div><div class="dossier-item"><b>العناوين المكتشفة:</b> ${semanticInsight.headings}</div><div class="dossier-item"><b>عناصر القوائم:</b> ${semanticInsight.lists}</div></div></div>`;
+                DocumentIR.push({ type: 'semantic-analysis', data: { documentType: semanticInsight.documentType, confidence: semanticInsight.confidence, recommendations: semanticInsight.recommendations } });
+            }
 
             // بطاقة ملف الهوية التعاقدية الشاملة (Dossier Header)
             html += `
@@ -1436,6 +1453,8 @@
 
             while (i < lines.length) {
                 let line = lines[i];
+                const semanticBlock = semanticIndex[String(line || '').trim().replace(/\\s+/g, ' ')] || null;
+                const semanticKind = semanticBlock && semanticBlock.confidence >= 0.72 ? semanticBlock.type : '';
 
                 // كشف وحصد التواقيع الرسمية
                 const sigObj = CognitiveEngine.detectSignatureEntity(line);
@@ -1723,7 +1742,7 @@
                 }
 
                 // كشف العناوين الرئيسية ($H_2$)
-                const isH2 = /^(أولاً|ثانياً|ثالثاً|رابعاً|خامساً|سادساً|سابعاً|\d+\.\s+[^0-9])/.test(line) || line.startsWith('## ');
+                const isH2 = /^(أولاً|ثانياً|ثالثاً|رابعاً|خامساً|سادساً|سابعاً|\d+\.\s+[^0-9])/.test(line) || line.startsWith('## ') || semanticKind === 'heading';
                 if (isH2 && line.length < 80) {
                     flushList();
                     sectionCount++;
@@ -1736,7 +1755,7 @@
                 }
 
                 // كشف العناوين الفرعية ($H_3$)
-                if ((line.endsWith(':') || line.endsWith('؟')) && line.length < 60) {
+                if (((line.endsWith(':') || line.endsWith('؟')) || semanticKind === 'question' || semanticKind === 'caption') && line.length < 90) {
                     flushList();
                     html += `<h3>${line}</h3>`;
                     DocumentIR.push({ type: 'h3', text: line });
@@ -1765,7 +1784,11 @@
 
                 const speechAct = CognitiveEngine.classifySpeechAct(line);
 
-                if (speechAct.act === 'DIRECTIVE_ALERT') {
+                if (semanticKind === 'warning' || semanticKind === 'recommendation') {
+                    const isWarning = semanticKind === 'warning';
+                    html += `<div class="callout-box ${isWarning ? 'callout-alert' : 'callout-exec'}"><b>${isWarning ? '⚠️ تنبيه مهم:' : '💡 توصية:'}</b> ${styledLine}</div>`;
+                    DocumentIR.push({ type: isWarning ? 'semantic-warning' : 'semantic-recommendation', text: line, confidence: semanticBlock.confidence });
+                } else if (speechAct.act === 'DIRECTIVE_ALERT') {
                     html += `<div class="callout-box callout-alert">${priorityHtml}<b>⚠️ ${speechAct.label}:</b> ${styledLine}</div>`;
                     DocumentIR.push({ type: 'alert', text: line });
                 } else if (speechAct.act === 'DECLARATION') {
