@@ -200,9 +200,10 @@
     const data=readLearning(), samples=(data.corrections||[]).filter(x=>neuralLabels.includes(x.preferredType));
     const labels=[...new Set(samples.map(x=>x.preferredType))];
     if(samples.length<4||labels.length<2) return (neuralCache={ready:false,samples:samples.length,labels:labels.length,reason:"تحتاج الشبكة إلى 4 تصحيحات على الأقل موزعة على فئتين."});
+    const signature=samples.map(x=>x.key+"::"+x.preferredType).join("|");
     let model=readNeuralModel();
-    if(!model||model.sampleCount!==samples.length||model.labels.join("|")!==labels.join("|")) {
-      model=trainNeuralModel(samples,labels,100); model.labels=labels; model.sampleCount=samples.length;
+    if(!model||model.signature!==signature||model.labels.join("|")!==labels.join("|")) {
+      model=trainNeuralModel(samples,labels,100); model.labels=labels; model.sampleCount=samples.length; model.signature=signature;
       try { root.localStorage.setItem(NEURAL_KEY,JSON.stringify(model)); } catch (_) {}
     }
     return (neuralCache={ready:true,samples:samples.length,labels:labels.length,model});
