@@ -96,6 +96,7 @@
     if ((result.categories.warning || 0) + (result.categories.notice || 0) > 0) recommendations.push("warning-callouts");
     if ((result.categories.reference || 0) > 0) recommendations.push("reference-section");
     if ((result.categories.objective || 0) + (result.categories.conclusion || 0) + (result.categories.recommendation || 0) > 0) recommendations.push("report-structure");
+    if ((result.categories.objective || 0) + (result.categories.conclusion || 0) + (result.categories.recommendation || 0) > 0) recommendations.push("report-structure");
     if (result.documentType.type === "academic") recommendations.push("academic-report-layout");
     if (result.documentType.type === "administrative") recommendations.push("official-memo-layout");
     if (result.documentType.type === "financial") recommendations.push("financial-data-layout");
