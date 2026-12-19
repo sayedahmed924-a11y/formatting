@@ -425,6 +425,7 @@
     <script src="./vendor/ort.min.js"></script>
     <script src="./engines/report-vocabulary-ar.js"></script>
     <script src="./engines/document-structure-intelligence.js"></script>
+    <script src="./engines/word-ooxml-intelligence.js"></script>
     <script src="./engines/offline-intelligence.js"></script>
     <script>
         function logA(name) {
@@ -1066,7 +1067,18 @@
                 const arrayBuffer = await f.arrayBuffer();
                 const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
                 document.getElementById('rawInput').value = result.value;
-                logA("✅ تم استخراج النص من الوورد بنجاح.");
+                if (window.WordOOXMLIntelligence && window.JSZip) {
+                    const structure = await WordOOXMLIntelligence.read(arrayBuffer, window.JSZip);
+                    window.__lastWordStructure = structure;
+                    logA(`تحليل Word OOXML: ${structure.summary.tables} جدولاً، ${structure.summary.complexTables} جدولاً معقداً، ${structure.summary.mergedCells} خلية ذات دمج، ${structure.summary.imagesAndDrawings} عنصراً مرسوماً، ${structure.summary.mediaFiles} ملف وسائط.`);
+                    structure.tables.forEach((table, ti) => {
+                        logA(`جدول Word رقم ${ti + 1}: ${table.rowCount} صفوف × ${table.columns} أعمدة؛ ${table.complex ? "يتضمن دمج خلايا" : "بنية عادية"}.`);
+                    });
+                    if (structure.drawings.length) logA("تم استخراج أوصاف الصور والرسوم النصية (alt/title) إن كانت محفوظة داخل ملف Word؛ التعرف البصري على محتوى الصورة يحتاج OCR/نموذج رؤية محلياً إضافياً.");
+                } else {
+                    logA("تنبيه: مكتبة JSZip غير متاحة؛ تم استخراج النص بالطريقة الأساسية دون تحليل OOXML العميق.");
+                }
+                logA("✅ تم استخراج النص وتحليل البنية المتاحة من ملف Word.");
             } catch (err) {
                 alert("خطأ أثناء قراءة ملف Word: " + err.message);
             }
