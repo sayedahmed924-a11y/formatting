@@ -28,7 +28,10 @@ jobs:
           test -s "engines/offline-intelligence.js"
           node --check engines/offline-intelligence.js
           grep -Fq "BUILTIN_TRAINING" engines/offline-intelligence.js
-          grep -Fq 'version: "1.8.0"' engines/offline-intelligence.js
+          grep -Fq 'version: "1.9.0"' engines/offline-intelligence.js
+          test -s engines/report-vocabulary-ar.js
+          node --check engines/report-vocabulary-ar.js
+          grep -Fq './engines/report-vocabulary-ar.js' "beautiful format.html"
           grep -Fq 'function detectReportProfile' engines/offline-intelligence.js
           grep -Fq 'function applyReportContext' engines/offline-intelligence.js
           node -e 'globalThis.window=globalThis; require("./engines/offline-intelligence.js"); const a=globalThis.OfflineIntelligence.analyze("تقرير مالي\nالبيانات المالية\nبلغت الإيرادات ١٠٠٠ جنيه\nالتوصيات\nيوصى بمراجعة المصروفات"); const n=globalThis.OfflineIntelligence.getNeuralStatus(); if (!a.reportProfile || a.reportProfile.type !== "financial" || !a.blocks.some(b => b.reportContext) || n.samples < 120) process.exit(1); console.log("Neural/report-context smoke test passed.");'
