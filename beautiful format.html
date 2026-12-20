@@ -2093,10 +2093,13 @@
                 } else if (node.type === 'dossier') {
                     docChildren.push(new Paragraph({ text: "📋 ملف الهوية والبيانات التعاقدية (Document Dossier):", bold: true, spacing: { before: 100, after: 60 }, bidirectional: true }));
                     docChildren.push(new Table({
+                        borders: reportTableBorders,
+                        margins: { top: 100, bottom: 100, left: 120, right: 120 },
                         rows: [
                             new TableRow({
                                 children: [
-                                    new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: `نوع المحرر:\n${node.data.docType}`, bold: true, bidirectional: true })] }),
+                                    new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: `نوع المحرر:\n${node.data.docType}`, bold: true, bidirectional: true 
+                    })] }),
                                     new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: `النظام المرجعي:\n${node.data.governingLaw}`, bidirectional: true })] }),
                                     new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: `درجة السرية:\n${node.data.classification}`, bidirectional: true })] }),
                                     new TableCell({ width: { size: 25, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: `مستوى الحرج:\n${node.data.riskSummary}`, bidirectional: true })] })
@@ -2134,7 +2137,10 @@
                             new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: s.val, bidirectional: true })] })
                         ]
                     }));
-                    docChildren.push(new Table({ rows: slaRows, width: { size: 100, type: WidthType.PERCENTAGE } }));
+                    docChildren.push(new Table({
+                        borders: reportTableBorders,
+                        margins: { top: 100, bottom: 100, left: 120, right: 120 }, rows: slaRows, width: { size: 100, type: WidthType.PERCENTAGE } 
+                    }));
                 } else if (node.type === 'assignment') {
                     docChildren.push(new Paragraph({
                         children: [new TextRun({ text: "🚫 قيد التنازل والتعاقد من الباطن: ", bold: true, color: "C026D3" }), new TextRun({ text: node.text })],
@@ -2152,10 +2158,13 @@
                         bidirectional: true
                     }));
                     docChildren.push(new Table({
+                        borders: reportTableBorders,
+                        margins: { top: 100, bottom: 100, left: 120, right: 120 },
                         rows: [
                             new TableRow({
                                 children: [
-                                    new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, shading: { fill: "F1F5F9" }, children: [new Paragraph({ text: "التزامات وحقوق الطرف الأول", bold: true, bidirectional: true })] }),
+                                    new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, shading: { fill: "F1F5F9" }, children: [new Paragraph({ text: "التزامات وحقوق الطرف الأول", bold: true, bidirectional: true 
+                    })] }),
                                     new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, shading: { fill: "F1F5F9" }, children: [new Paragraph({ text: "التزامات وحقوق الطرف الثاني", bold: true, bidirectional: true })] })
                                 ]
                             }),
@@ -2206,7 +2215,10 @@
                             new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, children: [new Paragraph({ text: pm.desc, bidirectional: true })] })
                         ]
                     }));
-                    docChildren.push(new Table({ rows: pRows, width: { size: 100, type: WidthType.PERCENTAGE } }));
+                    docChildren.push(new Table({
+                        borders: reportTableBorders,
+                        margins: { top: 100, bottom: 100, left: 120, right: 120 }, rows: pRows, width: { size: 100, type: WidthType.PERCENTAGE } 
+                    }));
                 } else if (node.type === 'notices') {
                     docChildren.push(new Paragraph({
                         children: [new TextRun({ text: `📬 ${node.text}`, bold: true, color: "475569" })],
@@ -2449,7 +2461,10 @@
 
                     docChildren.push(new Paragraph({ text: "", spacing: { before: 240 } }));
                     docChildren.push(new Table({
-                        rows: [new TableRow({ children: sigCells })],
+                        borders: reportTableBorders,
+                        margins: { top: 100, bottom: 100, left: 120, right: 120 },
+                        rows: [new TableRow({ children: sigCells 
+                    })],
                         width: { size: 100, type: WidthType.PERCENTAGE }
                     }));
                 }
