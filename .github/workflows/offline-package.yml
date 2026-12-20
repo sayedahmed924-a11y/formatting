@@ -37,6 +37,10 @@ jobs:
           node --check engines/local-vision-model.js
           test -s engines/neural-content-planner.js
           node --check engines/neural-content-planner.js
+          test -s engines/report-context-corpus-ar.js
+          node --check engines/report-context-corpus-ar.js
+          grep -Fq './engines/report-context-corpus-ar.js' "beautiful format.html"
+          grep -Fq 'ReportContextCorpusArabic' engines/neural-content-planner.js
           grep -Fq "./engines/neural-content-planner.js" "beautiful format.html"
           grep -Fq "NeuralContentPlanner.analyze" "beautiful format.html"
           grep -Fq "./engines/local-vision-model.js" "beautiful format.html"
@@ -46,6 +50,7 @@ jobs:
           grep -Fq "./engines/word-ooxml-intelligence.js" "beautiful format.html"
           grep -Fq "WordOOXMLIntelligence.read" "beautiful format.html"
           grep -Fq './engines/document-structure-intelligence.js' "beautiful format.html"
+          node -e 'globalThis.window=globalThis; require("./engines/report-context-corpus-ar.js"); require("./engines/neural-content-planner.js"); const c=globalThis.ReportContextCorpusArabic; const q=c.match("تقييم أداء الطلاب وتحليل نتائج الاختبارات والتوصيات",5); const p=globalThis.NeuralContentPlanner.analyze("تقرير أكاديمي\\nتقييم أداء الطلاب وتحليل نتائج الاختبارات\\nيوصى بتطوير آلية المتابعة",null); if(c.count!==5000 || new Set(c.examples.map(x=>x.sentence)).size!==5000 || !q.length || !p.blocks.some(x=>x.contextualExamples.length)) process.exit(1); console.log("5,000 Arabic contextual report examples and neural integration passed.");'
           grep -Fq "BUILTIN_TRAINING" engines/offline-intelligence.js
           grep -Fq 'version: "2.0.0"' engines/offline-intelligence.js
           test -s engines/report-vocabulary-ar.js
