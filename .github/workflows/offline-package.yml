@@ -40,6 +40,11 @@ jobs:
           test -s engines/semantic-layout-optimizer.js
           node --check engines/semantic-layout-optimizer.js
           test -s engines/adaptive-neural-cognition.js
+          test -s engines/neural-formatting-300.js
+          node --check engines/neural-formatting-300.js
+          grep -Fq './engines/neural-formatting-300.js' "beautiful format.html"
+          grep -Fq 'NeuralFormatting300.analyze' engines/adaptive-neural-cognition.js
+          node -e 'globalThis.window=globalThis; require("./engines/neural-formatting-300.js"); const e=globalThis.NeuralFormatting300; const x=e.analyze({blocks:[{text:"التوصيات: نوصي بتطوير إجراءات المتابعة",type:"paragraph"},{text:"جدول (1) الإيرادات ٢٠٢٦ ٣٥٪",type:"paragraph"}]}); if(e.algorithmCount!==300 || x.totalExpertAlgorithms!==300 || x.blocks.length!==2 || !x.blocks[0].expertVotes) process.exit(1); console.log("300 neural-inspired expert algorithms smoke test passed.");'
           node --check engines/adaptive-neural-cognition.js
           grep -Fq './engines/adaptive-neural-cognition.js' "beautiful format.html"
           grep -Fq 'AdaptiveNeuralCognition.analyze' "beautiful format.html"
