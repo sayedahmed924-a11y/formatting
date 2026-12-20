@@ -452,6 +452,16 @@
     <script src="./engines/report-context-corpus-ar.js"></script>
     <script src="./engines/neural-content-planner.js"></script>
     <script src="./engines/semantic-layout-optimizer.js"></script>
+    <script src="./engines/pretrained-arabic-language-model.js"></script>
+    <script type="module">
+        window.__transformersReady = import("./vendor/transformers.bundle.js").then(function (runtime) {
+            window.TransformersRuntime = runtime;
+            return runtime;
+        }).catch(function (error) {
+            window.__transformersLoadError = String(error && error.message || error);
+            return null;
+        });
+    </script>
     <script>
         function logA(name) {
             const el = document.getElementById('algoLog');
@@ -1144,7 +1154,7 @@
         // =========================================================================
         // تشغيل خط المعالجة الخوارزمي الشامل (The Master Cognitive Pipeline V9.0)
         // =========================================================================
-        function executeSuperCognitivePipeline() {
+        async function executeSuperCognitivePipeline() {
             const raw = document.getElementById('rawInput').value;
             if (!raw.trim()) { alert("يرجى إدخال نص أولاً!"); return; }
 
@@ -1169,6 +1179,19 @@
                         }
                     });
                     semanticInsight.neuralContentPlan = neuralPlan;
+                    if (window.PretrainedArabicLanguageModel) {
+                        try {
+                            logA("تحميل نموذج لغوي متعدد اللغات مدرّب مسبقاً (ONNX محلي)...");
+                            await window.__transformersReady;
+                            const pretrained = await PretrainedArabicLanguageModel.analyze(semanticInsight, (done,total) => {
+                                logA(`التحليل الدلالي بالنموذج المدرّب مسبقاً: ${done}/${total} فقرة.`);
+                            });
+                            semanticInsight.pretrainedLanguageAnalysis = pretrained;
+                            logA(`النموذج اللغوي المدرّب مسبقاً: ${pretrained.model}؛ حلّل ${pretrained.processed} فقرة؛ متوسط ثقة المطابقة ${Math.round(pretrained.averageConfidence * 100)}%.`);
+                        } catch (modelError) {
+                            logA(`النموذج اللغوي المدرّب مسبقاً غير متاح؛ يستمر المحرك المحلي الحالي دون توقف: ${String(modelError.message || modelError)}`);
+                        }
+                    }
                     if (window.SemanticLayoutOptimizer) {
                         const layoutCognition = SemanticLayoutOptimizer.analyze(semanticInsight);
                         layoutCognition.blocks.forEach((extra, index) => {
