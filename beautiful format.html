@@ -449,6 +449,7 @@
     <script src="./engines/word-visual-intelligence.js"></script>
     <script src="./engines/local-vision-model.js"></script>
     <script src="./engines/offline-intelligence.js"></script>
+    <script src="./engines/neural-content-planner.js"></script>
     <script>
         function logA(name) {
             const el = document.getElementById('algoLog');
@@ -1151,6 +1152,24 @@
             const semanticIndex = Object.create(null);
             if (window.OfflineIntelligence) {
                 semanticInsight = OfflineIntelligence.inferLayout(raw);
+                let neuralPlan = null;
+                if (window.NeuralContentPlanner) {
+                    neuralPlan = NeuralContentPlanner.analyze(raw, semanticInsight);
+                    neuralPlan.blocks.forEach((plan, index) => {
+                        const block = semanticInsight.blocks[index];
+                        if (!block) return;
+                        block.cognitivePlan = plan;
+                        // Preserve high-confidence deterministic/explicit classifications.
+                        if (!plan.preserveOriginal && plan.confidence >= 0.64) {
+                            block.type = plan.type;
+                            block.neuralContextConfidence = plan.confidence;
+                            block.signals = (block.signals || []).concat(plan.signals || []);
+                        }
+                    });
+                    semanticInsight.neuralContentPlan = neuralPlan;
+                    logA(`الشبكة العصبية السياقية: ${neuralPlan.attentionHeads} رؤوس انتباه، ${neuralPlan.semanticLinks} روابط دلالية، ${neuralPlan.sequenceDecoded} وحدة جرى تحليل تسلسلها.`);
+                    logA(`خطة التنسيق المعرفية: ${neuralPlan.recommendations.join('، ') || 'تنسيق متوازن'}؛ مع حماية التصنيفات عالية الثقة.`);
+                }
                 semanticInsight.blocks.forEach(block => {
                     const key = String(block.text || '').trim().replace(/\\s+/g, ' ');
                     if (key) semanticIndex[key] = block;
@@ -1274,8 +1293,8 @@
             // ملخص فهم المحتوى: توصيات بنيوية دون إعادة صياغة النص الأصلي
             if (semanticInsight) {
                 const typeLabels = { academic: 'محتوى أكاديمي', administrative: 'محتوى إداري', legal: 'محتوى قانوني', financial: 'محتوى مالي', technical: 'محتوى تقني', scientific: 'محتوى علمي', general: 'محتوى عام' };
-                html += `<div class="dossier-card" style="border-right:5px solid #0d9488;"><b style="color:#0f766e;">🧠 تحليل بنية المحتوى</b><div class="dossier-grid"><div class="dossier-item"><b>التصنيف:</b> ${typeLabels[semanticInsight.documentType.type] || 'محتوى عام'}</div><div class="dossier-item"><b>ثقة التحليل:</b> ${Math.round(semanticInsight.confidence * 100)}%</div><div class="dossier-item"><b>العناوين المكتشفة:</b> ${semanticInsight.headings}</div><div class="dossier-item"><b>عناصر القوائم:</b> ${semanticInsight.lists}</div><div class="dossier-item"><b>الفقرات المحللة:</b> ${(semanticInsight.paragraphsDetail || []).length}</div><div class="dossier-item"><b>العلاقات المنطقية:</b> ${(semanticInsight.paragraphsDetail || []).filter(p => p.relation !== "neutral").length}</div><div class="dossier-item"><b>الفقرات المرتبطة بالأقسام:</b> ${(semanticInsight.blocks || []).filter(b => b.context && b.context.sectionPath && b.context.sectionPath.length).length}</div><div class="dossier-item"><b>صفوف الجداول المكتشفة:</b> ${semanticInsight.documentStructure?.tableRows || 0}</div><div class="dossier-item"><b>الأشكال والتسميات:</b> ${semanticInsight.documentStructure?.captions || 0}</div><div class="dossier-item"><b>الأفكار والعناوين الفرعية:</b> ${semanticInsight.documentStructure?.ideaBlocks || 0}</div><div class="dossier-item"><b>مجموعات القوائم:</b> ${(semanticInsight.documentStructure?.listGroups || []).length}</div></div></div>`;
-                DocumentIR.push({ type: 'semantic-analysis', data: { documentType: semanticInsight.documentType, confidence: semanticInsight.confidence, recommendations: semanticInsight.recommendations, contextualBlocks: semanticInsight.blocks.map(b => ({ index: b.index, type: b.type, structureType: b.structureType || null, structureDetail: b.structureDetail || null, listGroupId: b.listGroupId ?? null, listLevel: b.listLevel ?? null, context: b.context, signals: b.signals })), documentStructure: semanticInsight.documentStructure } });
+                html += `<div class="dossier-card" style="border-right:5px solid #0d9488;"><b style="color:#0f766e;">🧠 تحليل بنية المحتوى</b><div class="dossier-grid"><div class="dossier-item"><b>التصنيف:</b> ${typeLabels[semanticInsight.documentType.type] || 'محتوى عام'}</div><div class="dossier-item"><b>ثقة التحليل:</b> ${Math.round(semanticInsight.confidence * 100)}%</div><div class="dossier-item"><b>العناوين المكتشفة:</b> ${semanticInsight.headings}</div><div class="dossier-item"><b>عناصر القوائم:</b> ${semanticInsight.lists}</div><div class="dossier-item"><b>الفقرات المحللة:</b> ${(semanticInsight.paragraphsDetail || []).length}</div><div class="dossier-item"><b>العلاقات المنطقية:</b> ${(semanticInsight.paragraphsDetail || []).filter(p => p.relation !== "neutral").length}</div><div class="dossier-item"><b>الفقرات المرتبطة بالأقسام:</b> ${(semanticInsight.blocks || []).filter(b => b.context && b.context.sectionPath && b.context.sectionPath.length).length}</div><div class="dossier-item"><b>صفوف الجداول المكتشفة:</b> ${semanticInsight.documentStructure?.tableRows || 0}</div><div class="dossier-item"><b>الأشكال والتسميات:</b> ${semanticInsight.documentStructure?.captions || 0}</div><div class="dossier-item"><b>الأفكار والعناوين الفرعية:</b> ${semanticInsight.documentStructure?.ideaBlocks || 0}</div><div class="dossier-item"><b>مجموعات القوائم:</b> ${(semanticInsight.documentStructure?.listGroups || []).length}</div><div class="dossier-item"><b>روابط الانتباه العصبي:</b> ${semanticInsight.neuralContentPlan?.semanticLinks || 0}</div><div class="dossier-item"><b>طبقات التحليل السياقي:</b> ${semanticInsight.neuralContentPlan ? 4 : 0}</div></div></div>`;
+                DocumentIR.push({ type: 'semantic-analysis', data: { documentType: semanticInsight.documentType, confidence: semanticInsight.confidence, recommendations: semanticInsight.recommendations, contextualBlocks: semanticInsight.blocks.map(b => ({ index: b.index, type: b.type, structureType: b.structureType || null, structureDetail: b.structureDetail || null, listGroupId: b.listGroupId ?? null, listLevel: b.listLevel ?? null, context: b.context, signals: b.signals })), documentStructure: semanticInsight.documentStructure, neuralContentPlan: semanticInsight.neuralContentPlan || null } });
             }
 
             // بطاقة ملف الهوية التعاقدية الشاملة (Dossier Header)
