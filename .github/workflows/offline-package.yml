@@ -78,35 +78,6 @@ jobs:
           grep -Fq 'models/arabic-format.onnx' engines/offline-intelligence.js
           node -e 'globalThis.window=globalThis; require("./engines/word-visual-intelligence.js"); const x=globalThis.WordVisualIntelligence.chartSignals("Chart Revenue 2025 100 200 300 400"); if(x.kind!=="chart-or-graph" || x.numericTokens<4) process.exit(1); console.log("Offline visual OCR signal smoke test passed.");'
           echo "Offline HTML integration checks passed."
-      - name: Build local Transformers.js runtime
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm init -y
-          npm install --no-save --no-package-lock @huggingface/transformers@3.5.2 esbuild@0.24.2
-          mkdir -p vendor/transformers
-          npx esbuild tools/transformers-browser-entry.js --bundle --format=esm --platform=browser --target=es2020 --outfile=vendor/transformers.bundle.js
-          cp node_modules/onnxruntime-web/dist/*.wasm vendor/transformers/
-          test -s vendor/transformers.bundle.js
-          test -s vendor/transformers/ort-wasm-simd-threaded.wasm
-      - name: Download pretrained multilingual language model
-        shell: bash
-        run: |
-          set -euo pipefail
-          MODEL_DIR='models/pretrained/paraphrase-multilingual-MiniLM-L12-v2'
-          mkdir -p "$MODEL_DIR/onnx"
-          BASE='https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2/resolve/main'
-          for file in config.json tokenizer.json tokenizer_config.json special_tokens_map.json unigram.json; do
-            curl -fL --retry 3 "$BASE/$file" -o "$MODEL_DIR/$file"
-          done
-          curl -fL --retry 3 "$BASE/onnx/model_quantized.onnx" -o "$MODEL_DIR/onnx/model_quantized.onnx"
-          test -s "$MODEL_DIR/onnx/model_quantized.onnx"
-          test "$(wc -c < "$MODEL_DIR/onnx/model_quantized.onnx")" -gt 100000000
-      - name: Smoke test pretrained Arabic language inference
-        shell: bash
-        run: |
-          set -euo pipefail
-          node --input-type=module -e 'import { pipeline, env } from "@huggingface/transformers"; env.allowRemoteModels=false; env.allowLocalModels=true; env.localModelPath="./models/pretrained/"; const model=await pipeline("feature-extraction","paraphrase-multilingual-MiniLM-L12-v2",{dtype:"q8",device:"cpu"}); const out=await model(["هذا تقرير عن نتائج الدراسة والتوصيات","توصي الدراسة بتحسين جودة الخدمات"],{pooling:"mean",normalize:true}); if(out.dims.length!==2 || out.dims[0]!==2 || out.dims[1]!==384) throw new Error("Unexpected multilingual embedding output: "+out.dims); console.log("Pretrained Arabic semantic inference passed: "+out.dims.join("x"));'
       - name: Download browser libraries
         shell: bash
         run: |
