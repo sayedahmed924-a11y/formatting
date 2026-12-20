@@ -40,20 +40,19 @@
   return {role:rank[0].role,confidence,margin,topicContinuity:simPrev,alternatives:rank.slice(1,4)};
  }
  function analyze(insight,plan){
-  const blocks=insight?.blocks||[],training=Object.create(null);
-  // Small supervised prototypes extracted from the project's existing Arabic training memory.
-  roles.forEach(r=>training[r]=[]);
-  const memory=root.OfflineIntelligence?.getTrainingExamples?.();
-  if(Array.isArray(memory))memory.forEach(x=>{const r=x.type||x.label;if(training[r]&&x.text)training[r].push(x.text);});
+  const blocks=insight?.blocks||[];
   const out=[],counts=Object.create(null);let prev=null,contextLinks=0,anomalyCount=0,learnedPatterns=0;
   blocks.forEach((b,i)=>{
-   const result=infer(b.text,{previousRole:prev?.role,prevVector:prev?.vector},training);
+   const result=infer(b.text,{previousRole:prev?.role,prevVector:prev?.vector},null);
+   const learned=root.OfflineIntelligence?.neuralPredict?.(b.text)||{ready:false};
+   const learnedRole=learned.ready?({title:"heading",heading:"heading",definition:"definition",objective:"objective",procedure:"procedure",evidence:"evidence",result:"result",warning:"warning",recommendation:"recommendation",conclusion:"conclusion",question:"question",reference:"reference",paragraph:"paragraph"}[learned.type]||learned.type):null;
+   const learnedAgreement=learnedRole===result.role?1:0;
    const vec=vector(b.text),next=blocks[i+1]?vector(blocks[i+1].text):null;
    const nextLink=next?cosine(vec,next):0;
    const planBlock=plan?.blocks?.[i];
    const plannerRole=planBlock?.type||b.type;
    const agreement=plannerRole===result.role?1:0;
-   const confidence=clamp(result.confidence*.62+(planBlock?.confidence||0)*.23+agreement*.15,0,1);
+   const confidence=clamp(result.confidence*.48+(planBlock?.confidence||0)*.20+agreement*.12+(learned.ready?learned.confidence*.15+learnedAgreement*.05:0),0,1);
    const explicit=["title","heading","numbered-list","bullet-list","numeric","caption","table","signature"].includes(b.type);
    const anomaly=!explicit&&confidence<.34&&result.margin<.06;
    if(nextLink>.18)contextLinks++;
@@ -63,7 +62,8 @@
    out.push({index:i,role:result.role,confidence:Number(confidence.toFixed(3)),margin:Number(result.margin.toFixed(3)),topicContinuity:Number(result.topicContinuity.toFixed(3)),nextContinuity:Number(nextLink.toFixed(3)),agreement,anomaly,suggestedType,alternatives:result.alternatives});
    prev={role:result.role,vector:vec};
   });
-  return {version:"1.0.0",engine:"adaptive-neural-ensemble",offline:true,blocks:out,learnedPatterns,contextLinks,anomalyCount,architecture:["multi-layer feature encoder","ensemble softmax classifier","recurrent discourse context","adjacent-block attention","confidence and anomaly gate"],preservesSource:true};
+  const neuralStatus=root.OfflineIntelligence?.getNeuralStatus?.()||{};
+  return {version:"1.0.1",engine:"adaptive-neural-ensemble",offline:true,blocks:out,learnedPatterns,contextLinks,anomalyCount,trainingSamples:neuralStatus.samples||0,userCorrections:neuralStatus.userCorrections||0,baseEnsembleSize:neuralStatus.ensembleSize||0,architecture:["multi-layer feature encoder","three-network supervised MLP ensemble","recurrent discourse context","adjacent-block attention","confidence and anomaly gate"],preservesSource:true};
  }
  root.AdaptiveNeuralCognition={version:"1.0.0",analyze};
 })(window);
