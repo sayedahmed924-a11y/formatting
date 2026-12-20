@@ -48,6 +48,7 @@
    const learnedRole=learned.ready?({title:"heading",heading:"heading",definition:"definition",objective:"objective",procedure:"procedure",evidence:"evidence",result:"result",warning:"warning",recommendation:"recommendation",conclusion:"conclusion",question:"question",reference:"reference",paragraph:"paragraph"}[learned.type]||learned.type):null;
    const learnedAgreement=learnedRole===result.role?1:0;
    const bank=root.NeuralFormatting300?.analyze({blocks:[b]},null)?.blocks?.[0]||null;
+   const bank900=root.NeuralFormatting900?.analyze({blocks:[b]},null)?.blocks?.[0]||null;
    const bankRole=bank?.label||null;
    const bankAgreement=bankRole===result.role?1:0;
    const vec=vector(b.text),next=blocks[i+1]?vector(blocks[i+1].text):null;
@@ -55,18 +56,18 @@
    const planBlock=plan?.blocks?.[i];
    const plannerRole=planBlock?.type||b.type;
    const agreement=plannerRole===result.role?1:0;
-   const confidence=clamp(result.confidence*.40+(planBlock?.confidence||0)*.16+agreement*.10+(learned.ready?learned.confidence*.13+learnedAgreement*.04:0)+(bank?.confidence||0)*.12+bankAgreement*.05,0,1);
+   const confidence=clamp(result.confidence*.40+(planBlock?.confidence||0)*.16+agreement*.10+(learned.ready?learned.confidence*.13+learnedAgreement*.04:0)+(bank?.confidence||0)*.09+bankAgreement*.04+(bank900?.confidence||0)*.08,0,1);
    const explicit=["title","heading","numbered-list","bullet-list","numeric","caption","table","signature"].includes(b.type);
    const anomaly=!explicit&&confidence<.34&&result.margin<.06;
    if(nextLink>.18)contextLinks++;
    if(anomaly)anomalyCount++;
    if(result.confidence>.7)learnedPatterns++;
    const suggestedType=({heading:"heading",definition:"definition",objective:"objective",procedure:"procedure",evidence:"paragraph",result:"result",warning:"warning",recommendation:"recommendation",conclusion:"conclusion",question:"paragraph",reference:"reference",paragraph:"paragraph"})[bank && bank.confidence>.52 && bank.margin>.12 ? bankRole : result.role];
-   out.push({index:i,role:result.role,expertBank:bank?{role:bankRole,confidence:bank.confidence,activeExperts:bank.activeExperts,suggestedLayout:bank.suggestedLayout}:null,confidence:Number(confidence.toFixed(3)),margin:Number(result.margin.toFixed(3)),topicContinuity:Number(result.topicContinuity.toFixed(3)),nextContinuity:Number(nextLink.toFixed(3)),agreement,anomaly,suggestedType,alternatives:result.alternatives});
+   out.push({index:i,role:result.role,expertBank:bank?{role:bankRole,confidence:bank.confidence,activeExperts:bank.activeExperts,suggestedLayout:bank.suggestedLayout}:null,expertBank900:bank900?{role:bank900.label,confidence:bank900.confidence,activeExperts:bank900.activeExperts,matchedFamilies:bank900.matchedFamilies}:null,confidence:Number(confidence.toFixed(3)),margin:Number(result.margin.toFixed(3)),topicContinuity:Number(result.topicContinuity.toFixed(3)),nextContinuity:Number(nextLink.toFixed(3)),agreement,anomaly,suggestedType,alternatives:result.alternatives});
    prev={role:result.role,vector:vec};
   });
   const neuralStatus=root.OfflineIntelligence?.getNeuralStatus?.()||{};
-  return {version:"1.1.0",engine:"adaptive-neural-ensemble+300-expert-bank",offline:true,blocks:out,expertAlgorithms:root.NeuralFormatting300?.algorithmCount||0,learnedPatterns,contextLinks,anomalyCount,trainingSamples:neuralStatus.samples||0,userCorrections:neuralStatus.userCorrections||0,baseEnsembleSize:neuralStatus.ensembleSize||0,architecture:["multi-layer feature encoder","three-network supervised MLP ensemble","recurrent discourse context","adjacent-block attention","confidence and anomaly gate"],preservesSource:true};
+  return {version:"1.1.0",engine:"adaptive-neural-ensemble+300-expert-bank",offline:true,blocks:out,expertAlgorithms:(root.NeuralFormatting300?.algorithmCount||0)+(root.NeuralFormatting900?.algorithmCount||0),additionalExpertAlgorithms:root.NeuralFormatting900?.algorithmCount||0,learnedPatterns,contextLinks,anomalyCount,trainingSamples:neuralStatus.samples||0,userCorrections:neuralStatus.userCorrections||0,baseEnsembleSize:neuralStatus.ensembleSize||0,architecture:["multi-layer feature encoder","three-network supervised MLP ensemble","recurrent discourse context","adjacent-block attention","confidence and anomaly gate"],preservesSource:true};
  }
  root.AdaptiveNeuralCognition={version:"1.0.0",analyze};
 })(window);
