@@ -124,7 +124,17 @@
   function plan(source, semantic) {
     const lines=String(source||"").split(/\r?\n/), blocks=semantic&&semantic.blocks||[];
     const vectors=lines.map(x=>vector(x,64));
-    const base=lines.map((line,i)=>lexicalScores(line,blocks[i]&&blocks[i].type));
+    const corpus = root.ReportContextCorpusArabic;
+    const corpusMatches = lines.map(line => corpus ? corpus.match(line, 5) : []);
+    const base=lines.map((line,i)=>{
+      const scores=lexicalScores(line,blocks[i]&&blocks[i].type);
+      for(const hit of corpusMatches[i]){
+        const roleMap={objective:"objective",methodology:"procedure",evidence:"evidence",analysis:"paragraph",result:"result",risk:"warning",action:"action",recommendation:"recommendation",conclusion:"conclusion",followup:"action"};
+        const mapped=roleMap[hit.entry.role]||"paragraph";
+        scores[mapped]=(scores[mapped]||0)+Math.min(.42,hit.score*.42);
+      }
+      return scores;
+    });
     const propagated=graphPropagate(vectors,base,3);
     const contexts=lines.map((_,i)=>attention(vectors,i,3));
     const path=decodeSequence(propagated,blocks);
@@ -145,7 +155,10 @@
         ["caption"].includes(finalType)?"caption-style":"body-text";
       return {index:i,type:finalType,confidence,alternatives:ranked.slice(0,3).map(x=>({type:x[0],score:x[1]})),
         attentionFocus:contexts[i].focus,relatedBlocks:contexts[i].links.slice(0,4),layout,
-        preserveOriginal:protectedType,signals:["multi-head-semantic-attention","semantic-graph-propagation","sequence-decoder"]};
+        preserveOriginal:protectedType,
+        contextualExamples:corpusMatches[i].map(hit=>({sentence:hit.entry.sentence,domain:hit.entry.domain,topic:hit.entry.topic,role:hit.entry.role,score:hit.score})),
+        contextualDomain:corpusMatches[i][0]&&corpusMatches[i][0].entry.domain||null,
+        signals:["multi-head-semantic-attention","semantic-graph-propagation","sequence-decoder","arabic-report-context-corpus"]};
     });
     const counts=Object.create(null); items.forEach(x=>counts[x.type]=(counts[x.type]||0)+1);
     const links=items.reduce((s,x)=>s+x.relatedBlocks.length,0);
