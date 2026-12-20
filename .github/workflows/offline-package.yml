@@ -108,7 +108,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node --input-type=module -e 'import { pipeline, env } from "@huggingface/transformers"; env.allowRemoteModels=false; env.allowLocalModels=true; env.localModelPath="./models/pretrained/"; const model=await pipeline("feature-extraction","paraphrase-multilingual-MiniLM-L12-v2",{dtype:"q8",device:"wasm"}); const out=await model(["هذا تقرير عن نتائج الدراسة والتوصيات","توصي الدراسة بتحسين جودة الخدمات"],{pooling:"mean",normalize:true}); if(out.dims.length!==2 || out.dims[0]!==2 || out.dims[1]!==384) throw new Error("Unexpected multilingual embedding output: "+out.dims); console.log("Pretrained Arabic semantic inference passed: "+out.dims.join("x"));'
+          node --input-type=module -e 'import { pipeline, env } from "@huggingface/transformers"; env.allowRemoteModels=false; env.allowLocalModels=true; env.localModelPath="./models/pretrained/"; const model=await pipeline("feature-extraction","paraphrase-multilingual-MiniLM-L12-v2",{dtype:"q8",device:"cpu"}); const out=await model(["هذا تقرير عن نتائج الدراسة والتوصيات","توصي الدراسة بتحسين جودة الخدمات"],{pooling:"mean",normalize:true}); if(out.dims.length!==2 || out.dims[0]!==2 || out.dims[1]!==384) throw new Error("Unexpected multilingual embedding output: "+out.dims); console.log("Pretrained Arabic semantic inference passed: "+out.dims.join("x"));'
       - name: Download browser libraries
         shell: bash
         run: |
