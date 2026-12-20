@@ -452,16 +452,7 @@
     <script src="./engines/report-context-corpus-ar.js"></script>
     <script src="./engines/neural-content-planner.js"></script>
     <script src="./engines/semantic-layout-optimizer.js"></script>
-    <script src="./engines/pretrained-arabic-language-model.js"></script>
-    <script type="module">
-        window.__transformersReady = import("./vendor/transformers.bundle.js").then(function (runtime) {
-            window.TransformersRuntime = runtime;
-            return runtime;
-        }).catch(function (error) {
-            window.__transformersLoadError = String(error && error.message || error);
-            return null;
-        });
-    </script>
+    <script src="./engines/adaptive-neural-cognition.js"></script>
     <script>
         function logA(name) {
             const el = document.getElementById('algoLog');
@@ -1179,18 +1170,19 @@
                         }
                     });
                     semanticInsight.neuralContentPlan = neuralPlan;
-                    if (window.PretrainedArabicLanguageModel) {
-                        try {
-                            logA("تحميل نموذج لغوي متعدد اللغات مدرّب مسبقاً (ONNX محلي)...");
-                            await window.__transformersReady;
-                            const pretrained = await PretrainedArabicLanguageModel.analyze(semanticInsight, (done,total) => {
-                                logA(`التحليل الدلالي بالنموذج المدرّب مسبقاً: ${done}/${total} فقرة.`);
-                            });
-                            semanticInsight.pretrainedLanguageAnalysis = pretrained;
-                            logA(`النموذج اللغوي المدرّب مسبقاً: ${pretrained.model}؛ حلّل ${pretrained.processed} فقرة؛ متوسط ثقة المطابقة ${Math.round(pretrained.averageConfidence * 100)}%.`);
-                        } catch (modelError) {
-                            logA(`النموذج اللغوي المدرّب مسبقاً غير متاح؛ يستمر المحرك المحلي الحالي دون توقف: ${String(modelError.message || modelError)}`);
-                        }
+                    if (window.AdaptiveNeuralCognition) {
+                        const adaptive = AdaptiveNeuralCognition.analyze(semanticInsight, neuralPlan);
+                        semanticInsight.adaptiveNeuralCognition = adaptive;
+                        adaptive.blocks.forEach((extra, index) => {
+                            const block = semanticInsight.blocks[index];
+                            if (!block) return;
+                            block.adaptiveNeural = extra;
+                            if (!block.cognitivePlan?.preserveOriginal && extra.confidence >= 0.76 &&
+                                !["title","heading","numbered-list","bullet-list","numeric","caption","table","signature"].includes(block.type)) {
+                                block.type = extra.suggestedType || block.type;
+                            }
+                        });
+                        logA(`الشبكة العصبية التكيفية: ${adaptive.blocks.length} كتلة؛ ${adaptive.learnedPatterns} نمطاً متعلماً؛ ${adaptive.contextLinks} روابط سياقية؛ ${adaptive.anomalyCount} مواضع تحتاج مراجعة.`);
                     }
                     if (window.SemanticLayoutOptimizer) {
                         const layoutCognition = SemanticLayoutOptimizer.analyze(semanticInsight);
