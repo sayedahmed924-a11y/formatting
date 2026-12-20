@@ -2046,6 +2046,29 @@
             logA("جاري تصدير مستند DOCX المعتمد V9.0...");
             const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, HeadingLevel, AlignmentType } = docx;
 
+            // نظام تصميم تقارير احترافي مستوحى من CSS ومحوّل إلى خصائص Word OOXML.
+            // لوحة ألوان موحدة، خطوط عربية، تدرج هرمي للعناوين، ومسافات قراءة مريحة.
+            const REPORT_DESIGN = Object.freeze({
+                font: "Arial",
+                text: "263449",
+                muted: "64748B",
+                primary: "173B63",
+                secondary: "2563EB",
+                accent: "0F766E",
+                soft: "F1F5F9",
+                softBlue: "EFF6FF",
+                border: "D8E1EB",
+                tableHeader: "173B63",
+                tableStripe: "F3F7FB"
+            });
+            const reportTableBorders = {
+                top: { style: BorderStyle.SINGLE, size: 5, color: REPORT_DESIGN.border },
+                bottom: { style: BorderStyle.SINGLE, size: 5, color: REPORT_DESIGN.border },
+                left: { style: BorderStyle.SINGLE, size: 5, color: REPORT_DESIGN.border },
+                right: { style: BorderStyle.SINGLE, size: 5, color: REPORT_DESIGN.border },
+                insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: REPORT_DESIGN.border },
+                insideVertical: { style: BorderStyle.SINGLE, size: 4, color: REPORT_DESIGN.border }
+            };
             const docChildren = [];
 
             for (let node of DocumentIR) {
@@ -2233,6 +2256,7 @@
                 } else if (node.type === 'title') {
                     docChildren.push(new Paragraph({
                         text: node.text,
+                        style: "Title",
                         heading: HeadingLevel.TITLE,
                         alignment: AlignmentType.CENTER,
                         spacing: { before: 200, after: 260 },
@@ -2275,6 +2299,7 @@
                 } else if (node.type === 'h2') {
                     docChildren.push(new Paragraph({
                         text: node.text,
+                        style: "Heading1",
                         heading: HeadingLevel.HEADING_1,
                         spacing: { before: 320, after: 120 },
                         keepNext: true,
@@ -2283,6 +2308,7 @@
                 } else if (node.type === 'h3') {
                     docChildren.push(new Paragraph({
                         text: node.text,
+                        style: "Heading2",
                         heading: HeadingLevel.HEADING_2,
                         spacing: { before: 200, after: 100 },
                         keepNext: true,
@@ -2406,7 +2432,9 @@
 
                     docChildren.push(new Table({
                         rows: tableRows,
-                        width: { size: 100, type: WidthType.PERCENTAGE }
+                        width: { size: 100, type: WidthType.PERCENTAGE },
+                        borders: reportTableBorders,
+                        margins: { top: 110, bottom: 110, left: 130, right: 130 }
                     }));
                     docChildren.push(new Paragraph({ text: "", spacing: { after: 140 } }));
                 } else if (node.type === 'signatures') {
@@ -2428,8 +2456,35 @@
             }
 
             const doc = new Document({
+                styles: {
+                    default: {
+                        document: {
+                            run: { font: REPORT_DESIGN.font, size: 23, color: REPORT_DESIGN.text, language: { eastAsia: "ar-SA", bidi: "ar-SA" } },
+                            paragraph: { alignment: AlignmentType.JUSTIFIED, spacing: { before: 0, after: 170, line: 330 } }
+                        }
+                    },
+                    paragraphStyles: [
+                        { id: "Normal", name: "Normal", basedOn: "Normal", next: "Normal",
+                          run: { font: REPORT_DESIGN.font, size: 23, color: REPORT_DESIGN.text },
+                          paragraph: { alignment: AlignmentType.JUSTIFIED, spacing: { after: 170, line: 330 } } },
+                        { id: "Title", name: "Title", basedOn: "Normal", next: "Normal",
+                          run: { font: REPORT_DESIGN.font, size: 34, bold: true, color: REPORT_DESIGN.primary },
+                          paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 360, after: 300 }, keepNext: true } },
+                        { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal",
+                          run: { font: REPORT_DESIGN.font, size: 29, bold: true, color: REPORT_DESIGN.primary },
+                          paragraph: { spacing: { before: 360, after: 160 }, keepNext: true, outlineLevel: 0 } },
+                        { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal",
+                          run: { font: REPORT_DESIGN.font, size: 26, bold: true, color: REPORT_DESIGN.secondary },
+                          paragraph: { spacing: { before: 250, after: 120 }, keepNext: true, outlineLevel: 1 } }
+                    ]
+                },
                 sections: [{
-                    properties: { page: { margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 } } },
+                    properties: {
+                        page: {
+                            size: { width: 11906, height: 16838 },
+                            margin: { top: 1200, bottom: 1200, left: 1150, right: 1150, header: 500, footer: 500 }
+                        }
+                    },
                     children: docChildren
                 }]
             });
