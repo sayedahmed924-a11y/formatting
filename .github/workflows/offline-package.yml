@@ -37,6 +37,11 @@ jobs:
           node --check engines/local-vision-model.js
           test -s engines/neural-content-planner.js
           node --check engines/neural-content-planner.js
+          test -s engines/semantic-layout-optimizer.js
+          node --check engines/semantic-layout-optimizer.js
+          grep -Fq './engines/semantic-layout-optimizer.js' "beautiful format.html"
+          grep -Fq 'SemanticLayoutOptimizer.analyze' "beautiful format.html"
+          node -e 'globalThis.window=globalThis; require("./engines/semantic-layout-optimizer.js"); const x=globalThis.SemanticLayoutOptimizer.analyze({blocks:[{text:"المنهجية وإجراءات الدراسة",type:"heading"},{text:"تم تنفيذ الإجراءات وتحليل البيانات",type:"paragraph"},{text:"أظهرت النتائج تحسناً واضحاً",type:"result"},{text:"التوصيات: تطوير آلية المتابعة",type:"recommendation"}]}); if(x.blocks.length!==4 || !x.blocks.some(b=>b.discourseRole==="recommendation") || !x.architecture.includes("adjacent-paragraph similarity graph")) process.exit(1); console.log("Neuro-symbolic semantic layout optimizer smoke test passed.");'
           test -s engines/report-context-corpus-ar.js
           node --check engines/report-context-corpus-ar.js
           grep -Fq './engines/report-context-corpus-ar.js' "beautiful format.html"
