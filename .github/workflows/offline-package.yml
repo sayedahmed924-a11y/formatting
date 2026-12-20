@@ -41,14 +41,20 @@ jobs:
           node --check engines/semantic-layout-optimizer.js
           test -s engines/adaptive-neural-cognition.js
           test -s engines/neural-formatting-300.js
+          test -s engines/neural-formatting-900.js
+          node --check engines/neural-formatting-900.js
+          grep -Fq "./engines/neural-formatting-900.js" "beautiful format.html"
           node --check engines/neural-formatting-300.js
           grep -Fq './engines/neural-formatting-300.js' "beautiful format.html"
           grep -Fq 'NeuralFormatting300?.analyze' engines/adaptive-neural-cognition.js
+          grep -Fq 'NeuralFormatting900?.analyze' engines/adaptive-neural-cognition.js
           node -e 'globalThis.window=globalThis; require("./engines/neural-formatting-300.js"); const e=globalThis.NeuralFormatting300; const x=e.analyze({blocks:[{text:"التوصيات: نوصي بتطوير إجراءات المتابعة",type:"paragraph"}]}); console.log("Expert bank:",e.algorithmCount,"algorithms; blocks:",x.blocks.length); if(e.algorithmCount!==300 || x.totalExpertAlgorithms!==300 || x.blocks.length!==1) throw new Error("Expert bank validation failed");'
+
+          node -e 'globalThis.window=globalThis; require("./engines/neural-formatting-900.js"); const e=globalThis.NeuralFormatting900; const x=e.analyze({blocks:[{text:"توصيات الدراسة: نوصي بتطوير نظام المتابعة",type:"paragraph"}]}); if(e.algorithmCount!==900 || x.totalExpertAlgorithms!==900 || x.blocks.length!==1) throw new Error("900 expert bank validation failed"); console.log("900 additional expert strategies passed.");'
           node --check engines/adaptive-neural-cognition.js
           grep -Fq './engines/adaptive-neural-cognition.js' "beautiful format.html"
           grep -Fq 'AdaptiveNeuralCognition.analyze' "beautiful format.html"
-          node -e 'globalThis.window=globalThis; require("./engines/neural-formatting-300.js"); require("./engines/adaptive-neural-cognition.js"); const x=globalThis.AdaptiveNeuralCognition.analyze({blocks:[{text:"الهدف من الدراسة تقييم النتائج",type:"paragraph"},{text:"أظهرت النتائج تحسناً",type:"paragraph"},{text:"نوصي بتطوير آلية المتابعة",type:"paragraph"}]},null); console.log("Adaptive engine:",x.engine,"experts:",x.expertAlgorithms,"blocks:",x.blocks.length); if(x.blocks.length!==3 || x.expertAlgorithms!==300 || x.blocks.some(b=>!b.expertBank)) throw new Error("Adaptive integration validation failed");'
+          node -e 'globalThis.window=globalThis; require("./engines/neural-formatting-300.js"); require("./engines/neural-formatting-900.js"); require("./engines/adaptive-neural-cognition.js"); const x=globalThis.AdaptiveNeuralCognition.analyze({blocks:[{text:"الهدف من الدراسة تقييم النتائج",type:"paragraph"},{text:"أظهرت النتائج تحسناً",type:"paragraph"},{text:"نوصي بتطوير آلية المتابعة",type:"paragraph"}]},null); console.log("Adaptive engine:",x.engine,"experts:",x.expertAlgorithms,"blocks:",x.blocks.length); if(x.blocks.length!==3 || x.expertAlgorithms!==1200 || x.additionalExpertAlgorithms!==900 || x.blocks.some(b=>!b.expertBank || !b.expertBank900)) throw new Error("Adaptive integration validation failed");'
           grep -Fq './engines/semantic-layout-optimizer.js' "beautiful format.html"
           grep -Fq 'SemanticLayoutOptimizer.analyze' "beautiful format.html"
           node -e 'globalThis.window=globalThis; require("./engines/semantic-layout-optimizer.js"); const x=globalThis.SemanticLayoutOptimizer.analyze({blocks:[{text:"المنهجية وإجراءات الدراسة",type:"heading"},{text:"تم تنفيذ الإجراءات وتحليل البيانات",type:"paragraph"},{text:"أظهرت النتائج تحسناً واضحاً",type:"result"},{text:"التوصيات: تطوير آلية المتابعة",type:"recommendation"}]}); if(x.blocks.length!==4 || !x.blocks.some(b=>b.discourseRole==="recommendation") || !x.architecture.includes("adjacent-paragraph similarity graph")) process.exit(1); console.log("Neuro-symbolic semantic layout optimizer smoke test passed.");'
