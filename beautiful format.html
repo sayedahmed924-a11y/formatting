@@ -451,6 +451,7 @@
     <script src="./engines/offline-intelligence.js"></script>
     <script src="./engines/report-context-corpus-ar.js"></script>
     <script src="./engines/neural-content-planner.js"></script>
+    <script src="./engines/semantic-layout-optimizer.js"></script>
     <script>
         function logA(name) {
             const el = document.getElementById('algoLog');
@@ -1168,6 +1169,21 @@
                         }
                     });
                     semanticInsight.neuralContentPlan = neuralPlan;
+                    if (window.SemanticLayoutOptimizer) {
+                        const layoutCognition = SemanticLayoutOptimizer.analyze(semanticInsight);
+                        layoutCognition.blocks.forEach((extra, index) => {
+                            const block = semanticInsight.blocks[index];
+                            if (!block) return;
+                            block.discourseRole = extra.discourseRole;
+                            block.semanticContinuity = extra.semanticContinuity;
+                            block.layoutRole = extra.layoutRole;
+                            block.layoutConfidence = extra.layoutConfidence;
+                            block.neuralLayoutSignals = extra.neuralLayoutSignals;
+                        });
+                        semanticInsight.semanticLayoutOptimization = layoutCognition;
+                        logA(`محرك التحسين العصبي-الدلالي: ${layoutCognition.architecture.length} طبقات تحليل، ${layoutCognition.semanticContinuityPairs} روابط ترابط بين الفقرات.`);
+                        logA(`توزيع الأدوار البصرية: ${Object.entries(layoutCognition.layoutCounts).map(([k,v]) => k + ": " + v).join("، ")}`);
+                    }
                     logA(`الشبكة العصبية السياقية: ${neuralPlan.attentionHeads} رؤوس انتباه، ${neuralPlan.semanticLinks} روابط دلالية، ${neuralPlan.sequenceDecoded} وحدة جرى تحليل تسلسلها.`);
                     logA(`خطة التنسيق المعرفية: ${neuralPlan.recommendations.join('، ') || 'تنسيق متوازن'}؛ مع حماية التصنيفات عالية الثقة.`);
                 }
