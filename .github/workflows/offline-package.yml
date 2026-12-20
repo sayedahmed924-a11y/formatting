@@ -43,7 +43,7 @@ jobs:
           test -s engines/neural-formatting-300.js
           node --check engines/neural-formatting-300.js
           grep -Fq './engines/neural-formatting-300.js' "beautiful format.html"
-          grep -Fq 'NeuralFormatting300.analyze' engines/adaptive-neural-cognition.js
+          grep -Fq 'NeuralFormatting300?.analyze' engines/adaptive-neural-cognition.js
           node -e 'globalThis.window=globalThis; require("./engines/neural-formatting-300.js"); const e=globalThis.NeuralFormatting300; const x=e.analyze({blocks:[{text:"التوصيات: نوصي بتطوير إجراءات المتابعة",type:"paragraph"}]}); console.log("Expert bank:",e.algorithmCount,"algorithms; blocks:",x.blocks.length); if(e.algorithmCount!==300 || x.totalExpertAlgorithms!==300 || x.blocks.length!==1) throw new Error("Expert bank validation failed");'
           node --check engines/adaptive-neural-cognition.js
           grep -Fq './engines/adaptive-neural-cognition.js' "beautiful format.html"
