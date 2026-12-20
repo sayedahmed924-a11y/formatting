@@ -133,7 +133,7 @@ jobs:
             if [[ "$f" == *.json ]]; then grep -q 'id2label\|labels' "$f"; else test "$(wc -c < "$f")" -gt 1000; fi
           done
       - name: Package complete offline project
-        run: zip -r formatting-offline.zip . -x '.git/*' '.github/*'
+        run: zip -r formatting-offline.zip . -x '.git/*' '.github/*' 'node_modules/*' 'package.json' 'package-lock.json'
       - name: Upload offline package
         uses: actions/upload-artifact@v4
         with:
