@@ -7,7 +7,23 @@
     <title>المحرك الخوارزمي الشامل والذكي لتنسيق المستندات</title>
 
     <!-- مكتبات استيراد وتوليد ملفات Word الرسمية (.docx) محلياً -->
-    <script src="./vendor/mammoth.browser.min.js"></script>
+    <script>
+        (function loadMammoth() {
+            var local = document.createElement("script");
+            local.src = "./vendor/mammoth.browser.min.js";
+            local.onerror = function () {
+                if (window.mammoth) return;
+                var fallback = document.createElement("script");
+                fallback.src = "https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js";
+                fallback.onerror = function () {
+                    window.__mammothLoadError = "تعذر تحميل مكتبة Mammoth. تأكد من وجود vendor/mammoth.browser.min.js داخل حزمة Offline.";
+                    console.error(window.__mammothLoadError);
+                };
+                document.head.appendChild(fallback);
+            };
+            document.head.appendChild(local);
+        })();
+    </script>
     <script src="./vendor/docx.umd.min.js"></script>
 
     <style>
@@ -1069,7 +1085,10 @@
             logA(`قراءة ملف Word: ${f.name}`);
             try {
                 const arrayBuffer = await f.arrayBuffer();
-                const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+                if (!window.mammoth || typeof window.mammoth.extractRawText !== "function") {
+                    throw new Error(window.__mammothLoadError || "مكتبة Mammoth غير محملة. أعد فتح الصفحة بعد التأكد من اكتمال تحميل المكتبات.");
+                }
+                const result = await window.mammoth.extractRawText({ arrayBuffer: arrayBuffer });
                 document.getElementById('rawInput').value = result.value;
                 if (window.WordOOXMLIntelligence && window.JSZip) {
                     const structure = await WordOOXMLIntelligence.read(arrayBuffer, window.JSZip);
