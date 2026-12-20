@@ -39,6 +39,13 @@ jobs:
           node --check engines/neural-content-planner.js
           test -s engines/semantic-layout-optimizer.js
           node --check engines/semantic-layout-optimizer.js
+          test -s engines/pretrained-arabic-language-model.js
+          node --check engines/pretrained-arabic-language-model.js
+          test -s tools/transformers-browser-entry.js
+          grep -Fq './engines/pretrained-arabic-language-model.js' "beautiful format.html"
+          grep -Fq 'PretrainedArabicLanguageModel.analyze' "beautiful format.html"
+          grep -Fq 'window.__transformersReady' "beautiful format.html"
+          node -e 'globalThis.window=globalThis; require("./engines/pretrained-arabic-language-model.js"); const s=globalThis.PretrainedArabicLanguageModel.getStatus(); if(!s.pretrained || !s.offline || s.model!=="paraphrase-multilingual-MiniLM-L12-v2") process.exit(1); console.log("Pretrained Arabic language-model engine interface passed.");'
           grep -Fq './engines/semantic-layout-optimizer.js' "beautiful format.html"
           grep -Fq 'SemanticLayoutOptimizer.analyze' "beautiful format.html"
           node -e 'globalThis.window=globalThis; require("./engines/semantic-layout-optimizer.js"); const x=globalThis.SemanticLayoutOptimizer.analyze({blocks:[{text:"المنهجية وإجراءات الدراسة",type:"heading"},{text:"تم تنفيذ الإجراءات وتحليل البيانات",type:"paragraph"},{text:"أظهرت النتائج تحسناً واضحاً",type:"result"},{text:"التوصيات: تطوير آلية المتابعة",type:"recommendation"}]}); if(x.blocks.length!==4 || !x.blocks.some(b=>b.discourseRole==="recommendation") || !x.architecture.includes("adjacent-paragraph similarity graph")) process.exit(1); console.log("Neuro-symbolic semantic layout optimizer smoke test passed.");'
@@ -73,6 +80,30 @@ jobs:
           grep -Fq 'models/arabic-format.onnx' engines/offline-intelligence.js
           node -e 'globalThis.window=globalThis; require("./engines/word-visual-intelligence.js"); const x=globalThis.WordVisualIntelligence.chartSignals("Chart Revenue 2025 100 200 300 400"); if(x.kind!=="chart-or-graph" || x.numericTokens<4) process.exit(1); console.log("Offline visual OCR signal smoke test passed.");'
           echo "Offline HTML integration checks passed."
+      - name: Build local Transformers.js runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm init -y
+          npm install --no-save --no-package-lock @huggingface/transformers@3.5.2 esbuild@0.24.2
+          mkdir -p vendor/transformers
+          npx esbuild tools/transformers-browser-entry.js --bundle --format=esm --platform=browser --target=es2020 --outfile=vendor/transformers.bundle.js
+          cp node_modules/onnxruntime-web/dist/*.wasm vendor/transformers/
+          test -s vendor/transformers.bundle.js
+          test -s vendor/transformers/ort-wasm-simd-threaded.wasm
+      - name: Download pretrained multilingual language model
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODEL_DIR='models/pretrained/paraphrase-multilingual-MiniLM-L12-v2'
+          mkdir -p "$MODEL_DIR/onnx"
+          BASE='https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2/resolve/main'
+          for file in config.json tokenizer.json tokenizer_config.json special_tokens_map.json unigram.json; do
+            curl -fL --retry 3 "$BASE/$file" -o "$MODEL_DIR/$file"
+          done
+          curl -fL --retry 3 "$BASE/onnx/model_quantized.onnx" -o "$MODEL_DIR/onnx/model_quantized.onnx"
+          test -s "$MODEL_DIR/onnx/model_quantized.onnx"
+          test "$(wc -c < "$MODEL_DIR/onnx/model_quantized.onnx")" -gt 100000000
       - name: Download browser libraries
         shell: bash
         run: |
