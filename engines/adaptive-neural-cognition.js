@@ -39,6 +39,19 @@
   const simPrev=context?.prevVector?cosine(v,context.prevVector):0;
   return {role:rank[0].role,confidence,margin,topicContinuity:simPrev,alternatives:rank.slice(1,4)};
  }
+ function canonicalRole(value){
+  const aliases={title:"heading",list:"procedure",table:"paragraph",numeric:"paragraph","numbered-list":"procedure","bullet-list":"procedure",caption:"reference",signature:"reference"};
+  return aliases[value]||value;
+ }
+ function fuseSignals(signals){
+  const weights={semantic:.23,planner:.13,trained:.19,expert300:.16,expert900:.19,continuity:.10};
+  const scores=Object.create(null);let total=0;
+  signals.forEach(s=>{const role=canonicalRole(s.role);if(!roles.includes(role)||!Number.isFinite(s.confidence))return;const w=(weights[s.source]||.08)*clamp(s.confidence,0,1);scores[role]=(scores[role]||0)+w;total+=w;});
+  const ranked=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+  const top=ranked[0]||["paragraph",0],second=ranked[1]?.[1]||0;
+  const confidence=clamp((top[1]/(total||1))*.62+((top[1]-second)/(top[1]+.001))*.38,0,1);
+  return {role:top[0],confidence,margin:(top[1]-second)/(top[1]+.001),scores:Object.fromEntries(ranked)};
+ }
  function analyze(insight,plan){
   const blocks=insight?.blocks||[];
   const out=[],counts=Object.create(null);let prev=null,contextLinks=0,anomalyCount=0,learnedPatterns=0;
@@ -50,24 +63,33 @@
    const bank=root.NeuralFormatting300?.analyze({blocks:[b]},null)?.blocks?.[0]||null;
    const bank900=root.NeuralFormatting900?.analyze({blocks:[b]},null)?.blocks?.[0]||null;
    const bankRole=bank?.label||null;
-   const bankAgreement=bankRole===result.role?1:0;
    const vec=vector(b.text),next=blocks[i+1]?vector(blocks[i+1].text):null;
    const nextLink=next?cosine(vec,next):0;
    const planBlock=plan?.blocks?.[i];
    const plannerRole=planBlock?.type||b.type;
-   const agreement=plannerRole===result.role?1:0;
-   const confidence=clamp(result.confidence*.40+(planBlock?.confidence||0)*.16+agreement*.10+(learned.ready?learned.confidence*.13+learnedAgreement*.04:0)+(bank?.confidence||0)*.09+bankAgreement*.04+(bank900?.confidence||0)*.08,0,1);
+   const agreement=canonicalRole(plannerRole)===result.role?1:0;
+   const signals=[
+    {source:"semantic",role:result.role,confidence:result.confidence},
+    {source:"planner",role:plannerRole,confidence:planBlock?.confidence||.25},
+    ...(learned.ready?[{source:"trained",role:learnedRole,confidence:learned.confidence}]:[]),
+    ...(bank?[{source:"expert300",role:bankRole,confidence:bank.confidence}]:[]),
+    ...(bank900?[{source:"expert900",role:bank900.label,confidence:bank900.confidence}]:[]),
+    ...(result.topicContinuity>.12?[{source:"continuity",role:prev?.role||result.role,confidence:result.topicContinuity}]:[])
+   ];
+   const fused=fuseSignals(signals);
    const explicit=["title","heading","numbered-list","bullet-list","numeric","caption","table","signature"].includes(b.type);
-   const anomaly=!explicit&&confidence<.34&&result.margin<.06;
+   const finalRole=explicit?canonicalRole(b.type):fused.role;
+   const confidence=explicit?Math.max(.88,fused.confidence):fused.confidence;
+   const anomaly=!explicit&&confidence<.34&&fused.margin<.06;
    if(nextLink>.18)contextLinks++;
    if(anomaly)anomalyCount++;
-   if(result.confidence>.7)learnedPatterns++;
-   const suggestedType=({heading:"heading",definition:"definition",objective:"objective",procedure:"procedure",evidence:"paragraph",result:"result",warning:"warning",recommendation:"recommendation",conclusion:"conclusion",question:"paragraph",reference:"reference",paragraph:"paragraph"})[bank && bank.confidence>.52 && bank.margin>.12 ? bankRole : result.role];
-   out.push({index:i,role:result.role,expertBank:bank?{role:bankRole,confidence:bank.confidence,activeExperts:bank.activeExperts,suggestedLayout:bank.suggestedLayout}:null,expertBank900:bank900?{role:bank900.label,confidence:bank900.confidence,activeExperts:bank900.activeExperts,matchedFamilies:bank900.matchedFamilies}:null,confidence:Number(confidence.toFixed(3)),margin:Number(result.margin.toFixed(3)),topicContinuity:Number(result.topicContinuity.toFixed(3)),nextContinuity:Number(nextLink.toFixed(3)),agreement,anomaly,suggestedType,alternatives:result.alternatives});
-   prev={role:result.role,vector:vec};
+   if(confidence>.7)learnedPatterns++;
+   const suggestedType=({heading:"heading",definition:"definition",objective:"objective",procedure:"procedure",evidence:"paragraph",result:"result",warning:"warning",recommendation:"recommendation",conclusion:"conclusion",question:"paragraph",reference:"reference",paragraph:"paragraph"})[finalRole]||"paragraph";
+   out.push({index:i,role:finalRole,semanticRole:result.role,expertBank:bank?{role:bankRole,confidence:bank.confidence,activeExperts:bank.activeExperts,suggestedLayout:bank.suggestedLayout}:null,expertBank900:bank900?{role:bank900.label,confidence:bank900.confidence,activeExperts:bank900.activeExperts,matchedFamilies:bank900.matchedFamilies}:null,confidence:Number(confidence.toFixed(3)),margin:Number(fused.margin.toFixed(3)),topicContinuity:Number(result.topicContinuity.toFixed(3)),nextContinuity:Number(nextLink.toFixed(3)),agreement,anomaly,suggestedType,signalScores:fused.scores,alternatives:result.alternatives});
+   prev={role:finalRole,vector:vec};
   });
   const neuralStatus=root.OfflineIntelligence?.getNeuralStatus?.()||{};
-  return {version:"1.1.0",engine:"adaptive-neural-ensemble+300-expert-bank",offline:true,blocks:out,expertAlgorithms:(root.NeuralFormatting300?.algorithmCount||0)+(root.NeuralFormatting900?.algorithmCount||0),additionalExpertAlgorithms:root.NeuralFormatting900?.algorithmCount||0,learnedPatterns,contextLinks,anomalyCount,trainingSamples:neuralStatus.samples||0,userCorrections:neuralStatus.userCorrections||0,baseEnsembleSize:neuralStatus.ensembleSize||0,architecture:["multi-layer feature encoder","three-network supervised MLP ensemble","recurrent discourse context","adjacent-block attention","confidence and anomaly gate"],preservesSource:true};
+  return {version:"1.1.0",engine:"adaptive-neural-multisignal-fusion+1200-expert-strategies",offline:true,blocks:out,expertAlgorithms:(root.NeuralFormatting300?.algorithmCount||0)+(root.NeuralFormatting900?.algorithmCount||0),additionalExpertAlgorithms:root.NeuralFormatting900?.algorithmCount||0,learnedPatterns,contextLinks,anomalyCount,trainingSamples:neuralStatus.samples||0,userCorrections:neuralStatus.userCorrections||0,baseEnsembleSize:neuralStatus.ensembleSize||0,architecture:["multi-layer feature encoder","three-network supervised MLP ensemble","300-feature expert bank","900 Arabic context expert bank","confidence-weighted signal fusion","bidirectional adjacent-block continuity","explicit-structure protection","confidence and anomaly gate"],preservesSource:true};
  }
  root.AdaptiveNeuralCognition={version:"1.0.0",analyze};
 })(window);
